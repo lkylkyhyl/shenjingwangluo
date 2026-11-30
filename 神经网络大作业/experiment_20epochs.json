@@ -1,0 +1,27 @@
+{
+  "data": {
+    "train_images": 12000,
+    "dev_images": 2000,
+    "heldout_images": 3000,
+    "train_split_seed": 42,
+    "heldout_split_seed": 43,
+    "vocab_size": 1000
+  },
+  "model": {
+    "name": "openai/clip-vit-base-patch32",
+    "revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+    "token_length": 32,
+    "feature_dim": 512,
+    "hidden_dim": 512,
+    "dropout": 0.2
+  },
+  "train": {
+    "seed": 42,
+    "epochs": 20,
+    "batch_size": 64,
+    "text_micro_batch": 64,
+    "head_lr": 0.0003,
+    "text_lr": 0.00001,
+    "weight_decay": 0.01
+  }
+}

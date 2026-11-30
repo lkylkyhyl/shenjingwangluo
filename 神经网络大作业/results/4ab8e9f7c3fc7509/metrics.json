@@ -1,0 +1,956 @@
+{
+  "run_id": "4ab8e9f7c3fc7509",
+  "split": "held-out subset of VQA v2 official val2014",
+  "questions": 15939,
+  "pairs": 540,
+  "variants": {
+    "A": {
+      "description": "Question only",
+      "questions": 15939,
+      "best_epoch": 10,
+      "best_dev_accuracy": 33.186205603973384,
+      "vqa_accuracy": 32.97885689190037,
+      "by_answer_type": {
+        "number": {
+          "questions": 2109,
+          "vqa_accuracy": 27.264106211474633
+        },
+        "other": {
+          "questions": 7754,
+          "vqa_accuracy": 10.929842661851946
+        },
+        "yes/no": {
+          "questions": 6076,
+          "vqa_accuracy": 63.100724160632
+        }
+      },
+      "by_question_type": {
+        "are": {
+          "questions": 174,
+          "vqa_accuracy": 55.632183908045974
+        },
+        "are the": {
+          "questions": 399,
+          "vqa_accuracy": 57.21804511278195
+        },
+        "are there": {
+          "questions": 202,
+          "vqa_accuracy": 56.584158415841586
+        },
+        "are there any": {
+          "questions": 108,
+          "vqa_accuracy": 61.11111111111111
+        },
+        "are these": {
+          "questions": 241,
+          "vqa_accuracy": 63.56846473029045
+        },
+        "are they": {
+          "questions": 95,
+          "vqa_accuracy": 53.15789473684211
+        },
+        "can you": {
+          "questions": 64,
+          "vqa_accuracy": 57.96875
+        },
+        "could": {
+          "questions": 46,
+          "vqa_accuracy": 70.21739130434783
+        },
+        "do": {
+          "questions": 100,
+          "vqa_accuracy": 61.3
+        },
+        "do you": {
+          "questions": 59,
+          "vqa_accuracy": 62.37288135593221
+        },
+        "does the": {
+          "questions": 242,
+          "vqa_accuracy": 64.75206611570248
+        },
+        "does this": {
+          "questions": 167,
+          "vqa_accuracy": 68.92215568862275
+        },
+        "has": {
+          "questions": 69,
+          "vqa_accuracy": 59.710144927536234
+        },
+        "how": {
+          "questions": 155,
+          "vqa_accuracy": 1.1612903225806452
+        },
+        "how many": {
+          "questions": 1585,
+          "vqa_accuracy": 32.10094637223975
+        },
+        "how many people are": {
+          "questions": 147,
+          "vqa_accuracy": 26.258503401360542
+        },
+        "how many people are in": {
+          "questions": 68,
+          "vqa_accuracy": 25.147058823529413
+        },
+        "is": {
+          "questions": 244,
+          "vqa_accuracy": 56.80327868852459
+        },
+        "is he": {
+          "questions": 69,
+          "vqa_accuracy": 54.92753623188406
+        },
+        "is it": {
+          "questions": 304,
+          "vqa_accuracy": 50.23026315789473
+        },
+        "is that a": {
+          "questions": 49,
+          "vqa_accuracy": 57.75510204081633
+        },
+        "is the": {
+          "questions": 1275,
+          "vqa_accuracy": 58.964705882352945
+        },
+        "is the man": {
+          "questions": 167,
+          "vqa_accuracy": 56.82634730538922
+        },
+        "is the person": {
+          "questions": 57,
+          "vqa_accuracy": 48.421052631578945
+        },
+        "is the woman": {
+          "questions": 67,
+          "vqa_accuracy": 71.94029850746269
+        },
+        "is there": {
+          "questions": 205,
+          "vqa_accuracy": 58.19512195121951
+        },
+        "is there a": {
+          "questions": 359,
+          "vqa_accuracy": 59.91643454038997
+        },
+        "is this": {
+          "questions": 608,
+          "vqa_accuracy": 60.213815789473685
+        },
+        "is this a": {
+          "questions": 623,
+          "vqa_accuracy": 58.07383627608346
+        },
+        "is this an": {
+          "questions": 76,
+          "vqa_accuracy": 58.94736842105263
+        },
+        "is this person": {
+          "questions": 60,
+          "vqa_accuracy": 54.0
+        },
+        "none of the above": {
+          "questions": 640,
+          "vqa_accuracy": 33.84375
+        },
+        "was": {
+          "questions": 54,
+          "vqa_accuracy": 58.88888888888889
+        },
+        "what": {
+          "questions": 1204,
+          "vqa_accuracy": 6.835548172757475
+        },
+        "what animal is": {
+          "questions": 62,
+          "vqa_accuracy": 10.64516129032258
+        },
+        "what are": {
+          "questions": 105,
+          "vqa_accuracy": 1.8095238095238095
+        },
+        "what are the": {
+          "questions": 244,
+          "vqa_accuracy": 5.778688524590164
+        },
+        "what brand": {
+          "questions": 69,
+          "vqa_accuracy": 0.43478260869565216
+        },
+        "what color": {
+          "questions": 111,
+          "vqa_accuracy": 23.243243243243242
+        },
+        "what color are the": {
+          "questions": 243,
+          "vqa_accuracy": 33.45679012345679
+        },
+        "what color is": {
+          "questions": 77,
+          "vqa_accuracy": 26.493506493506494
+        },
+        "what color is the": {
+          "questions": 987,
+          "vqa_accuracy": 30.72948328267477
+        },
+        "what does the": {
+          "questions": 149,
+          "vqa_accuracy": 2.61744966442953
+        },
+        "what is": {
+          "questions": 454,
+          "vqa_accuracy": 3.8325991189427313
+        },
+        "what is in the": {
+          "questions": 116,
+          "vqa_accuracy": 3.4482758620689657
+        },
+        "what is on the": {
+          "questions": 146,
+          "vqa_accuracy": 7.534246575342466
+        },
+        "what is the": {
+          "questions": 873,
+          "vqa_accuracy": 7.846506300114547
+        },
+        "what is the color of the": {
+          "questions": 63,
+          "vqa_accuracy": 30.0
+        },
+        "what is the man": {
+          "questions": 181,
+          "vqa_accuracy": 7.569060773480663
+        },
+        "what is the name": {
+          "questions": 52,
+          "vqa_accuracy": 1.153846153846154
+        },
+        "what is the person": {
+          "questions": 68,
+          "vqa_accuracy": 3.5294117647058827
+        },
+        "what is the woman": {
+          "questions": 54,
+          "vqa_accuracy": 7.5925925925925934
+        },
+        "what is this": {
+          "questions": 102,
+          "vqa_accuracy": 11.07843137254902
+        },
+        "what kind of": {
+          "questions": 422,
+          "vqa_accuracy": 5.2843601895734595
+        },
+        "what number is": {
+          "questions": 48,
+          "vqa_accuracy": 8.125
+        },
+        "what room is": {
+          "questions": 53,
+          "vqa_accuracy": 22.452830188679247
+        },
+        "what sport is": {
+          "questions": 80,
+          "vqa_accuracy": 14.5
+        },
+        "what time": {
+          "questions": 124,
+          "vqa_accuracy": 12.096774193548388
+        },
+        "what type of": {
+          "questions": 297,
+          "vqa_accuracy": 7.4074074074074066
+        },
+        "where are the": {
+          "questions": 109,
+          "vqa_accuracy": 2.4770642201834865
+        },
+        "where is the": {
+          "questions": 268,
+          "vqa_accuracy": 1.2313432835820894
+        },
+        "which": {
+          "questions": 170,
+          "vqa_accuracy": 21.058823529411764
+        },
+        "who is": {
+          "questions": 78,
+          "vqa_accuracy": 1.153846153846154
+        },
+        "why": {
+          "questions": 104,
+          "vqa_accuracy": 6.730769230769232
+        },
+        "why is the": {
+          "questions": 48,
+          "vqa_accuracy": 9.375
+        }
+      },
+      "question_prefix_diagnostics": {
+        "what color": {
+          "questions": 1418,
+          "vqa_accuracy": 30.380818053596617
+        },
+        "how many": {
+          "questions": 1800,
+          "vqa_accuracy": 31.36111111111111
+        }
+      },
+      "both_correct_pairs": 26,
+      "both_correct_pair_rate": 0.04814814814814815
+    },
+    "B": {
+      "description": "Frozen image + question",
+      "questions": 15939,
+      "best_epoch": 10,
+      "best_dev_accuracy": 38.58213850623184,
+      "vqa_accuracy": 39.195056151577894,
+      "by_answer_type": {
+        "number": {
+          "questions": 2109,
+          "vqa_accuracy": 31.30393551446183
+        },
+        "other": {
+          "questions": 7754,
+          "vqa_accuracy": 19.69306164560227
+        },
+        "yes/no": {
+          "questions": 6076,
+          "vqa_accuracy": 66.82192231731403
+        }
+      },
+      "by_question_type": {
+        "are": {
+          "questions": 174,
+          "vqa_accuracy": 56.839080459770116
+        },
+        "are the": {
+          "questions": 399,
+          "vqa_accuracy": 60.57644110275689
+        },
+        "are there": {
+          "questions": 202,
+          "vqa_accuracy": 63.069306930693074
+        },
+        "are there any": {
+          "questions": 108,
+          "vqa_accuracy": 66.01851851851852
+        },
+        "are these": {
+          "questions": 241,
+          "vqa_accuracy": 64.48132780082987
+        },
+        "are they": {
+          "questions": 95,
+          "vqa_accuracy": 68.94736842105263
+        },
+        "can you": {
+          "questions": 64,
+          "vqa_accuracy": 61.71875
+        },
+        "could": {
+          "questions": 46,
+          "vqa_accuracy": 69.34782608695653
+        },
+        "do": {
+          "questions": 100,
+          "vqa_accuracy": 65.1
+        },
+        "do you": {
+          "questions": 59,
+          "vqa_accuracy": 62.03389830508475
+        },
+        "does the": {
+          "questions": 242,
+          "vqa_accuracy": 64.33884297520662
+        },
+        "does this": {
+          "questions": 167,
+          "vqa_accuracy": 73.77245508982037
+        },
+        "has": {
+          "questions": 69,
+          "vqa_accuracy": 61.59420289855072
+        },
+        "how": {
+          "questions": 155,
+          "vqa_accuracy": 1.935483870967742
+        },
+        "how many": {
+          "questions": 1585,
+          "vqa_accuracy": 37.078864353312305
+        },
+        "how many people are": {
+          "questions": 147,
+          "vqa_accuracy": 27.95918367346939
+        },
+        "how many people are in": {
+          "questions": 68,
+          "vqa_accuracy": 31.470588235294116
+        },
+        "is": {
+          "questions": 244,
+          "vqa_accuracy": 65.20491803278689
+        },
+        "is he": {
+          "questions": 69,
+          "vqa_accuracy": 58.84057971014493
+        },
+        "is it": {
+          "questions": 304,
+          "vqa_accuracy": 61.67763157894737
+        },
+        "is that a": {
+          "questions": 49,
+          "vqa_accuracy": 57.75510204081633
+        },
+        "is the": {
+          "questions": 1275,
+          "vqa_accuracy": 58.549019607843135
+        },
+        "is the man": {
+          "questions": 167,
+          "vqa_accuracy": 67.8443113772455
+        },
+        "is the person": {
+          "questions": 57,
+          "vqa_accuracy": 58.421052631578945
+        },
+        "is the woman": {
+          "questions": 67,
+          "vqa_accuracy": 71.34328358208955
+        },
+        "is there": {
+          "questions": 205,
+          "vqa_accuracy": 65.5609756097561
+        },
+        "is there a": {
+          "questions": 359,
+          "vqa_accuracy": 65.73816155988858
+        },
+        "is this": {
+          "questions": 608,
+          "vqa_accuracy": 60.34539473684211
+        },
+        "is this a": {
+          "questions": 623,
+          "vqa_accuracy": 63.916532905296954
+        },
+        "is this an": {
+          "questions": 76,
+          "vqa_accuracy": 64.86842105263158
+        },
+        "is this person": {
+          "questions": 60,
+          "vqa_accuracy": 52.5
+        },
+        "none of the above": {
+          "questions": 640,
+          "vqa_accuracy": 36.109375
+        },
+        "was": {
+          "questions": 54,
+          "vqa_accuracy": 70.0
+        },
+        "what": {
+          "questions": 1204,
+          "vqa_accuracy": 14.667774086378738
+        },
+        "what animal is": {
+          "questions": 62,
+          "vqa_accuracy": 52.09677419354839
+        },
+        "what are": {
+          "questions": 105,
+          "vqa_accuracy": 16.0
+        },
+        "what are the": {
+          "questions": 244,
+          "vqa_accuracy": 12.09016393442623
+        },
+        "what brand": {
+          "questions": 69,
+          "vqa_accuracy": 10.869565217391305
+        },
+        "what color": {
+          "questions": 111,
+          "vqa_accuracy": 27.83783783783784
+        },
+        "what color are the": {
+          "questions": 243,
+          "vqa_accuracy": 34.32098765432099
+        },
+        "what color is": {
+          "questions": 77,
+          "vqa_accuracy": 29.74025974025974
+        },
+        "what color is the": {
+          "questions": 987,
+          "vqa_accuracy": 36.149949341438706
+        },
+        "what does the": {
+          "questions": 149,
+          "vqa_accuracy": 7.38255033557047
+        },
+        "what is": {
+          "questions": 454,
+          "vqa_accuracy": 14.581497797356828
+        },
+        "what is in the": {
+          "questions": 116,
+          "vqa_accuracy": 20.775862068965516
+        },
+        "what is on the": {
+          "questions": 146,
+          "vqa_accuracy": 15.95890410958904
+        },
+        "what is the": {
+          "questions": 873,
+          "vqa_accuracy": 14.856815578465064
+        },
+        "what is the color of the": {
+          "questions": 63,
+          "vqa_accuracy": 46.349206349206355
+        },
+        "what is the man": {
+          "questions": 181,
+          "vqa_accuracy": 30.828729281767956
+        },
+        "what is the name": {
+          "questions": 52,
+          "vqa_accuracy": 2.307692307692308
+        },
+        "what is the person": {
+          "questions": 68,
+          "vqa_accuracy": 40.0
+        },
+        "what is the woman": {
+          "questions": 54,
+          "vqa_accuracy": 22.77777777777778
+        },
+        "what is this": {
+          "questions": 102,
+          "vqa_accuracy": 40.49019607843137
+        },
+        "what kind of": {
+          "questions": 422,
+          "vqa_accuracy": 17.03791469194313
+        },
+        "what number is": {
+          "questions": 48,
+          "vqa_accuracy": 6.25
+        },
+        "what room is": {
+          "questions": 53,
+          "vqa_accuracy": 66.41509433962264
+        },
+        "what sport is": {
+          "questions": 80,
+          "vqa_accuracy": 74.875
+        },
+        "what time": {
+          "questions": 124,
+          "vqa_accuracy": 17.258064516129032
+        },
+        "what type of": {
+          "questions": 297,
+          "vqa_accuracy": 20.134680134680135
+        },
+        "where are the": {
+          "questions": 109,
+          "vqa_accuracy": 2.4770642201834865
+        },
+        "where is the": {
+          "questions": 268,
+          "vqa_accuracy": 2.91044776119403
+        },
+        "which": {
+          "questions": 170,
+          "vqa_accuracy": 23.529411764705884
+        },
+        "who is": {
+          "questions": 78,
+          "vqa_accuracy": 1.5384615384615385
+        },
+        "why": {
+          "questions": 104,
+          "vqa_accuracy": 10.961538461538463
+        },
+        "why is the": {
+          "questions": 48,
+          "vqa_accuracy": 11.458333333333332
+        }
+      },
+      "question_prefix_diagnostics": {
+        "what color": {
+          "questions": 1418,
+          "vqa_accuracy": 34.83779971791255
+        },
+        "how many": {
+          "questions": 1800,
+          "vqa_accuracy": 36.12222222222222
+        }
+      },
+      "both_correct_pairs": 81,
+      "both_correct_pair_rate": 0.15
+    },
+    "C": {
+      "description": "Image + question, last text block tuned",
+      "questions": 15939,
+      "best_epoch": 10,
+      "best_dev_accuracy": 43.12904132696092,
+      "vqa_accuracy": 44.099378881987576,
+      "by_answer_type": {
+        "number": {
+          "questions": 2109,
+          "vqa_accuracy": 32.166903745851116
+        },
+        "other": {
+          "questions": 7754,
+          "vqa_accuracy": 28.412432293010063
+        },
+        "yes/no": {
+          "questions": 6076,
+          "vqa_accuracy": 68.26036866359446
+        }
+      },
+      "by_question_type": {
+        "are": {
+          "questions": 174,
+          "vqa_accuracy": 62.35632183908046
+        },
+        "are the": {
+          "questions": 399,
+          "vqa_accuracy": 62.98245614035088
+        },
+        "are there": {
+          "questions": 202,
+          "vqa_accuracy": 64.00990099009901
+        },
+        "are there any": {
+          "questions": 108,
+          "vqa_accuracy": 67.77777777777777
+        },
+        "are these": {
+          "questions": 241,
+          "vqa_accuracy": 67.0954356846473
+        },
+        "are they": {
+          "questions": 95,
+          "vqa_accuracy": 71.15789473684211
+        },
+        "can you": {
+          "questions": 64,
+          "vqa_accuracy": 62.34375
+        },
+        "could": {
+          "questions": 46,
+          "vqa_accuracy": 70.65217391304347
+        },
+        "do": {
+          "questions": 100,
+          "vqa_accuracy": 66.6
+        },
+        "do you": {
+          "questions": 59,
+          "vqa_accuracy": 70.33898305084746
+        },
+        "does the": {
+          "questions": 242,
+          "vqa_accuracy": 66.36363636363637
+        },
+        "does this": {
+          "questions": 167,
+          "vqa_accuracy": 73.23353293413174
+        },
+        "has": {
+          "questions": 69,
+          "vqa_accuracy": 62.028985507246375
+        },
+        "how": {
+          "questions": 155,
+          "vqa_accuracy": 8.709677419354838
+        },
+        "how many": {
+          "questions": 1585,
+          "vqa_accuracy": 37.43217665615142
+        },
+        "how many people are": {
+          "questions": 147,
+          "vqa_accuracy": 30.13605442176871
+        },
+        "how many people are in": {
+          "questions": 68,
+          "vqa_accuracy": 33.38235294117647
+        },
+        "is": {
+          "questions": 244,
+          "vqa_accuracy": 71.35245901639344
+        },
+        "is he": {
+          "questions": 69,
+          "vqa_accuracy": 61.88405797101449
+        },
+        "is it": {
+          "questions": 304,
+          "vqa_accuracy": 65.95394736842105
+        },
+        "is that a": {
+          "questions": 49,
+          "vqa_accuracy": 62.857142857142854
+        },
+        "is the": {
+          "questions": 1275,
+          "vqa_accuracy": 62.4156862745098
+        },
+        "is the man": {
+          "questions": 167,
+          "vqa_accuracy": 66.82634730538922
+        },
+        "is the person": {
+          "questions": 57,
+          "vqa_accuracy": 68.94736842105263
+        },
+        "is the woman": {
+          "questions": 67,
+          "vqa_accuracy": 75.22388059701493
+        },
+        "is there": {
+          "questions": 205,
+          "vqa_accuracy": 64.09756097560975
+        },
+        "is there a": {
+          "questions": 359,
+          "vqa_accuracy": 64.70752089136491
+        },
+        "is this": {
+          "questions": 608,
+          "vqa_accuracy": 62.401315789473685
+        },
+        "is this a": {
+          "questions": 623,
+          "vqa_accuracy": 65.74638844301765
+        },
+        "is this an": {
+          "questions": 76,
+          "vqa_accuracy": 65.39473684210526
+        },
+        "is this person": {
+          "questions": 60,
+          "vqa_accuracy": 61.833333333333336
+        },
+        "none of the above": {
+          "questions": 640,
+          "vqa_accuracy": 44.421875
+        },
+        "was": {
+          "questions": 54,
+          "vqa_accuracy": 67.4074074074074
+        },
+        "what": {
+          "questions": 1204,
+          "vqa_accuracy": 25.772425249169437
+        },
+        "what animal is": {
+          "questions": 62,
+          "vqa_accuracy": 61.12903225806452
+        },
+        "what are": {
+          "questions": 105,
+          "vqa_accuracy": 29.904761904761905
+        },
+        "what are the": {
+          "questions": 244,
+          "vqa_accuracy": 22.295081967213115
+        },
+        "what brand": {
+          "questions": 69,
+          "vqa_accuracy": 24.492753623188406
+        },
+        "what color": {
+          "questions": 111,
+          "vqa_accuracy": 32.072072072072075
+        },
+        "what color are the": {
+          "questions": 243,
+          "vqa_accuracy": 35.308641975308646
+        },
+        "what color is": {
+          "questions": 77,
+          "vqa_accuracy": 30.25974025974026
+        },
+        "what color is the": {
+          "questions": 987,
+          "vqa_accuracy": 38.54103343465046
+        },
+        "what does the": {
+          "questions": 149,
+          "vqa_accuracy": 17.181208053691275
+        },
+        "what is": {
+          "questions": 454,
+          "vqa_accuracy": 21.299559471365637
+        },
+        "what is in the": {
+          "questions": 116,
+          "vqa_accuracy": 26.551724137931036
+        },
+        "what is on the": {
+          "questions": 146,
+          "vqa_accuracy": 22.397260273972602
+        },
+        "what is the": {
+          "questions": 873,
+          "vqa_accuracy": 22.462772050400915
+        },
+        "what is the color of the": {
+          "questions": 63,
+          "vqa_accuracy": 46.98412698412699
+        },
+        "what is the man": {
+          "questions": 181,
+          "vqa_accuracy": 37.29281767955801
+        },
+        "what is the name": {
+          "questions": 52,
+          "vqa_accuracy": 2.307692307692308
+        },
+        "what is the person": {
+          "questions": 68,
+          "vqa_accuracy": 47.794117647058826
+        },
+        "what is the woman": {
+          "questions": 54,
+          "vqa_accuracy": 37.40740740740741
+        },
+        "what is this": {
+          "questions": 102,
+          "vqa_accuracy": 43.03921568627451
+        },
+        "what kind of": {
+          "questions": 422,
+          "vqa_accuracy": 29.763033175355453
+        },
+        "what number is": {
+          "questions": 48,
+          "vqa_accuracy": 6.25
+        },
+        "what room is": {
+          "questions": 53,
+          "vqa_accuracy": 73.9622641509434
+        },
+        "what sport is": {
+          "questions": 80,
+          "vqa_accuracy": 74.875
+        },
+        "what time": {
+          "questions": 124,
+          "vqa_accuracy": 20.725806451612904
+        },
+        "what type of": {
+          "questions": 297,
+          "vqa_accuracy": 30.606060606060606
+        },
+        "where are the": {
+          "questions": 109,
+          "vqa_accuracy": 16.238532110091743
+        },
+        "where is the": {
+          "questions": 268,
+          "vqa_accuracy": 14.179104477611942
+        },
+        "which": {
+          "questions": 170,
+          "vqa_accuracy": 34.35294117647059
+        },
+        "who is": {
+          "questions": 78,
+          "vqa_accuracy": 24.102564102564102
+        },
+        "why": {
+          "questions": 104,
+          "vqa_accuracy": 14.711538461538463
+        },
+        "why is the": {
+          "questions": 48,
+          "vqa_accuracy": 13.958333333333332
+        }
+      },
+      "question_prefix_diagnostics": {
+        "what color": {
+          "questions": 1418,
+          "vqa_accuracy": 37.03102961918195
+        },
+        "how many": {
+          "questions": 1800,
+          "vqa_accuracy": 36.68333333333334
+        }
+      },
+      "both_correct_pairs": 80,
+      "both_correct_pair_rate": 0.14814814814814814
+    }
+  },
+  "comparisons": {
+    "B_minus_A": {
+      "difference_pp": 6.216199259677521,
+      "ci95_pp": [
+        5.499742881468442,
+        6.932658785626332
+      ],
+      "image_bootstrap_replicates": 4000
+    },
+    "C_minus_B": {
+      "difference_pp": 4.904322730409687,
+      "ci95_pp": [
+        4.427217402338085,
+        5.377673976740456
+      ],
+      "image_bootstrap_replicates": 4000
+    }
+  },
+  "oracle": {
+    "fixed_vocab_accuracy": 88.7960348829914,
+    "all_references_accuracy": 96.31595457682414,
+    "vocab_cost_pp": 7.519919693832733
+  },
+  "efficiency": [
+    {
+      "variant": "A",
+      "deployment_parameters": 64728040,
+      "trainable_parameters": 1299944,
+      "macs_per_sample": 1222103040,
+      "latency_p50_ms": 23.05175000219606,
+      "train_peak_allocated_mib": 177.27587890625,
+      "train_peak_reserved_mib": 190.0,
+      "training_seconds": 34.38939570002549
+    },
+    {
+      "variant": "B",
+      "deployment_parameters": 152577256,
+      "trainable_parameters": 1299944,
+      "macs_per_sample": 5630914560,
+      "latency_p50_ms": 61.043050001899246,
+      "train_peak_allocated_mib": 247.69677734375,
+      "train_peak_reserved_mib": 262.0,
+      "training_seconds": 16.342869200001587
+    },
+    {
+      "variant": "C",
+      "deployment_parameters": 152577256,
+      "trainable_parameters": 4452328,
+      "macs_per_sample": 5630914560,
+      "latency_p50_ms": 55.160299998533446,
+      "train_peak_allocated_mib": 542.77783203125,
+      "train_peak_reserved_mib": 612.0,
+      "training_seconds": 276.4070388999826
+    }
+  ],
+  "latency_input": {
+    "image_id": 74,
+    "question_id": 74000,
+    "question": "Does this dog have a collar?",
+    "batch_size": 1,
+    "warmup": 20,
+    "repeats": 100
+  }
+}

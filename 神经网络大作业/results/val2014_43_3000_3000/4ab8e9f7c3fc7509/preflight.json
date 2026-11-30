@@ -1,0 +1,65 @@
+{
+  "runtime": {
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "torch": "2.6.0+cu126",
+    "cuda_build": "12.6",
+    "transformers": "4.49.0",
+    "precision": "FP16 autocast, FP32 master weights"
+  },
+  "inference": {
+    "image_id": 1586,
+    "question_id": 1586000,
+    "prompts": [
+      "a photograph of an indoor scene",
+      "a photograph of an outdoor scene"
+    ],
+    "cosine_similarities": [
+      0.1956787109375,
+      0.2237548828125
+    ],
+    "first_inference_ms": 1822.630599999684,
+    "peak_allocated_mib": 592.73681640625,
+    "peak_reserved_mib": 652.0,
+    "free_mib_after_run": 6370.0
+  },
+  "head_smoke": {
+    "A": {
+      "start_loss": 0.6935585141181946,
+      "final_loss": 0.5752090811729431
+    },
+    "B": {
+      "start_loss": 0.6935656070709229,
+      "final_loss": 0.46848708391189575
+    }
+  },
+  "text_training_trials": [
+    {
+      "micro_batch": 8,
+      "samples_per_second": 214.28263396699168,
+      "loss": 0.6491261124610901,
+      "unfrozen_block_updated": true,
+      "peak_allocated_mib": 341.6982421875,
+      "peak_reserved_mib": 354.0,
+      "free_mib_after_run": 6658.0
+    },
+    {
+      "micro_batch": 32,
+      "samples_per_second": 775.7105630103672,
+      "loss": 0.6524050831794739,
+      "unfrozen_block_updated": true,
+      "peak_allocated_mib": 363.51220703125,
+      "peak_reserved_mib": 408.0,
+      "free_mib_after_run": 6604.0
+    },
+    {
+      "micro_batch": 64,
+      "samples_per_second": 1578.0030322162927,
+      "loss": 0.6535188555717468,
+      "unfrozen_block_updated": true,
+      "peak_allocated_mib": 399.208984375,
+      "peak_reserved_mib": 460.0,
+      "free_mib_after_run": 6552.0
+    }
+  ],
+  "last_block_parameters": 3152384
+}

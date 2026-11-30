@@ -1,0 +1,113 @@
+[
+  {
+    "section": "Same question · image 1",
+    "question_id": 5513004,
+    "image_id": 5513,
+    "question": "Is it cloudy today?",
+    "reference": "yes",
+    "answers": [
+      "yes",
+      "yes",
+      "yes",
+      "yes",
+      "yes",
+      "yes",
+      "yes",
+      "yes",
+      "yes",
+      "yes"
+    ],
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "yes",
+        "confidence": 0.4573185,
+        "score": 1.0
+      },
+      "B": {
+        "answer": "yes",
+        "confidence": 0.375134,
+        "score": 1.0
+      },
+      "C": {
+        "answer": "yes",
+        "confidence": 0.5507282,
+        "score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Same question · image 2",
+    "question_id": 424601020,
+    "image_id": 424601,
+    "question": "Is it cloudy today?",
+    "reference": "no",
+    "answers": [
+      "no",
+      "no",
+      "no",
+      "no",
+      "no",
+      "no",
+      "no",
+      "no",
+      "no",
+      "no"
+    ],
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "yes",
+        "confidence": 0.4573185,
+        "score": 0.0
+      },
+      "B": {
+        "answer": "no",
+        "confidence": 0.4038607,
+        "score": 1.0
+      },
+      "C": {
+        "answer": "no",
+        "confidence": 0.6201617,
+        "score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Counting error",
+    "question_id": 37670005,
+    "image_id": 37670,
+    "question": "How many hands are shown?",
+    "reference": "1",
+    "answers": [
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1"
+    ],
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "2",
+        "confidence": 0.3643251,
+        "score": 0.0
+      },
+      "B": {
+        "answer": "1",
+        "confidence": 0.3831219,
+        "score": 1.0
+      },
+      "C": {
+        "answer": "2",
+        "confidence": 0.2516477,
+        "score": 0.0
+      }
+    }
+  }
+]

@@ -1,0 +1,71 @@
+{
+  "data": {
+    "train_images": 12000,
+    "dev_images": 2000,
+    "heldout_images": 3000,
+    "train_split_seed": 42,
+    "heldout_split_seed": 43,
+    "vocab_size": 1000
+  },
+  "numpy": "2.2.3",
+  "splits": {
+    "train": {
+      "images": 12000,
+      "questions": 63814,
+      "covered_questions": 60987,
+      "answer_types": {
+        "number": 8287,
+        "other": 31670,
+        "yes/no": 23857
+      }
+    },
+    "dev": {
+      "images": 2000,
+      "questions": 10671,
+      "covered_questions": 10172,
+      "answer_types": {
+        "number": 1435,
+        "other": 5161,
+        "yes/no": 4075
+      }
+    },
+    "heldout": {
+      "images": 3000,
+      "questions": 15939,
+      "covered_questions": 15207,
+      "answer_types": {
+        "number": 2109,
+        "other": 7754,
+        "yes/no": 6076
+      }
+    }
+  },
+  "heldout_pairs": 540,
+  "vocabulary_size": 1000,
+  "official_sources": {
+    "v2_Questions_Train_mscoco.zip": {
+      "url": "https://cvmlp.s3.amazonaws.com/vqa/mscoco/vqa/v2_Questions_Train_mscoco.zip",
+      "sha256": "05a64b6e2582d06d7585f5429674a9a33851878be1bff9f8668cdcf792df611e"
+    },
+    "v2_Questions_Val_mscoco.zip": {
+      "url": "https://cvmlp.s3.amazonaws.com/vqa/mscoco/vqa/v2_Questions_Val_mscoco.zip",
+      "sha256": "e71f6c5c3e97a51d050f28243e262b28cd0c48d11a6b4632d769d30d3f93222a"
+    },
+    "v2_Annotations_Train_mscoco.zip": {
+      "url": "https://cvmlp.s3.amazonaws.com/vqa/mscoco/vqa/v2_Annotations_Train_mscoco.zip",
+      "sha256": "fb101bcefe91422c543c2bb6d70af11eb3119d0ff745ae283d09acdf66250853"
+    },
+    "v2_Annotations_Val_mscoco.zip": {
+      "url": "https://cvmlp.s3.amazonaws.com/vqa/mscoco/vqa/v2_Annotations_Val_mscoco.zip",
+      "sha256": "0caae7c8d1dafd852727f5ac046bc1efca9b72026bd6ffa34fc489f3a7b3291e"
+    },
+    "v2_Complementary_Pairs_Val_mscoco.zip": {
+      "url": "https://cvmlp.s3.amazonaws.com/vqa/mscoco/vqa/v2_Complementary_Pairs_Val_mscoco.zip",
+      "sha256": "4788add4425f17d301fbdbeb42b9ad855122ffc420ad23b5184af21dc3d2e716"
+    },
+    "vqaEval.py": {
+      "url": "https://raw.githubusercontent.com/GT-Vision-Lab/VQA/master/PythonEvaluationTools/vqaEvaluation/vqaEval.py",
+      "sha256": "f08edfcad5be0112500993e245c706b6cb928eadebe203f89f838e5e0d04bec8"
+    }
+  }
+}

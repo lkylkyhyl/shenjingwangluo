@@ -1,0 +1,146 @@
+{
+  "A": {
+    "run_id": "b430644702309b85",
+    "variant": "A",
+    "settings": {
+      "data": {
+        "train_images": 12000,
+        "dev_images": 2000,
+        "heldout_images": 3000,
+        "train_split_seed": 42,
+        "heldout_split_seed": 43,
+        "vocab_size": 1000
+      },
+      "model": {
+        "name": "openai/clip-vit-base-patch32",
+        "revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+        "token_length": 32,
+        "feature_dim": 512,
+        "hidden_dim": 512,
+        "dropout": 0.2
+      },
+      "train": {
+        "seed": 42,
+        "epochs": 20,
+        "batch_size": 64,
+        "text_micro_batch": 64,
+        "head_lr": 0.0003,
+        "text_lr": 1e-05,
+        "weight_decay": 0.01
+      }
+    },
+    "runtime": {
+      "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "torch": "2.6.0+cu126",
+      "cuda_build": "12.6",
+      "transformers": "4.49.0",
+      "precision": "FP16 autocast, FP32 master weights"
+    },
+    "training_questions": 60987,
+    "validation_questions": 10671,
+    "head_initialization_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+    "optimizer": "AdamW(fused=True)",
+    "trainable_parameters": 1299944,
+    "physical_batch": 64,
+    "continued_from": {
+      "run_id": "4ab8e9f7c3fc7509",
+      "epochs": 10
+    }
+  },
+  "B": {
+    "run_id": "b430644702309b85",
+    "variant": "B",
+    "settings": {
+      "data": {
+        "train_images": 12000,
+        "dev_images": 2000,
+        "heldout_images": 3000,
+        "train_split_seed": 42,
+        "heldout_split_seed": 43,
+        "vocab_size": 1000
+      },
+      "model": {
+        "name": "openai/clip-vit-base-patch32",
+        "revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+        "token_length": 32,
+        "feature_dim": 512,
+        "hidden_dim": 512,
+        "dropout": 0.2
+      },
+      "train": {
+        "seed": 42,
+        "epochs": 20,
+        "batch_size": 64,
+        "text_micro_batch": 64,
+        "head_lr": 0.0003,
+        "text_lr": 1e-05,
+        "weight_decay": 0.01
+      }
+    },
+    "runtime": {
+      "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "torch": "2.6.0+cu126",
+      "cuda_build": "12.6",
+      "transformers": "4.49.0",
+      "precision": "FP16 autocast, FP32 master weights"
+    },
+    "training_questions": 60987,
+    "validation_questions": 10671,
+    "head_initialization_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+    "optimizer": "AdamW(fused=True)",
+    "trainable_parameters": 1299944,
+    "physical_batch": 64,
+    "continued_from": {
+      "run_id": "4ab8e9f7c3fc7509",
+      "epochs": 10
+    }
+  },
+  "C": {
+    "run_id": "b430644702309b85",
+    "variant": "C",
+    "settings": {
+      "data": {
+        "train_images": 12000,
+        "dev_images": 2000,
+        "heldout_images": 3000,
+        "train_split_seed": 42,
+        "heldout_split_seed": 43,
+        "vocab_size": 1000
+      },
+      "model": {
+        "name": "openai/clip-vit-base-patch32",
+        "revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+        "token_length": 32,
+        "feature_dim": 512,
+        "hidden_dim": 512,
+        "dropout": 0.2
+      },
+      "train": {
+        "seed": 42,
+        "epochs": 20,
+        "batch_size": 64,
+        "text_micro_batch": 64,
+        "head_lr": 0.0003,
+        "text_lr": 1e-05,
+        "weight_decay": 0.01
+      }
+    },
+    "runtime": {
+      "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "torch": "2.6.0+cu126",
+      "cuda_build": "12.6",
+      "transformers": "4.49.0",
+      "precision": "FP16 autocast, FP32 master weights"
+    },
+    "training_questions": 60987,
+    "validation_questions": 10671,
+    "head_initialization_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+    "optimizer": "AdamW(fused=True)",
+    "trainable_parameters": 4452328,
+    "physical_batch": 64,
+    "continued_from": {
+      "run_id": "4ab8e9f7c3fc7509",
+      "epochs": 10
+    }
+  }
+}
