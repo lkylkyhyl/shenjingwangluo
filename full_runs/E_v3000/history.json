@@ -1,0 +1,74 @@
+[
+  {
+    "epoch": 1,
+    "train_loss": 4.95283219668301,
+    "dev_vqa_accuracy": 54.996272481595376,
+    "train_seconds": 355.3970730000001,
+    "dev_seconds": 7.931161100001191,
+    "peak_allocated_mib": 2166.92431640625,
+    "peak_reserved_mib": 2532.0
+  },
+  {
+    "epoch": 2,
+    "train_loss": 3.7960689206402596,
+    "dev_vqa_accuracy": 59.644487932159166,
+    "train_seconds": 354.52336949999153,
+    "dev_seconds": 7.747354899998754,
+    "peak_allocated_mib": 2167.29931640625,
+    "peak_reserved_mib": 2532.0
+  },
+  {
+    "epoch": 3,
+    "train_loss": 3.405938483101631,
+    "dev_vqa_accuracy": 61.686702078091514,
+    "train_seconds": 355.48513000000094,
+    "dev_seconds": 7.805984899998293,
+    "peak_allocated_mib": 2167.302734375,
+    "peak_reserved_mib": 2532.0
+  },
+  {
+    "epoch": 4,
+    "train_loss": 3.0612144220736326,
+    "dev_vqa_accuracy": 62.596682508619885,
+    "train_seconds": 355.6950369999977,
+    "dev_seconds": 7.766643399998429,
+    "peak_allocated_mib": 2167.302734375,
+    "peak_reserved_mib": 2532.0
+  },
+  {
+    "epoch": 5,
+    "train_loss": 2.7399254041319336,
+    "dev_vqa_accuracy": 62.84829000093188,
+    "train_seconds": 354.90781369998876,
+    "dev_seconds": 7.755879900010768,
+    "peak_allocated_mib": 2167.3046875,
+    "peak_reserved_mib": 2532.0
+  },
+  {
+    "epoch": 6,
+    "train_loss": 2.4646398942354613,
+    "dev_vqa_accuracy": 63.215916503587735,
+    "train_seconds": 359.24789880000753,
+    "dev_seconds": 8.328772599998047,
+    "peak_allocated_mib": 2158.52490234375,
+    "peak_reserved_mib": 2558.0
+  },
+  {
+    "epoch": 7,
+    "train_loss": 2.2711516139602,
+    "dev_vqa_accuracy": 63.24107725281893,
+    "train_seconds": 381.7958393000008,
+    "dev_seconds": 8.747563900004025,
+    "peak_allocated_mib": 2158.52490234375,
+    "peak_reserved_mib": 2558.0
+  },
+  {
+    "epoch": 8,
+    "train_loss": 2.1722744332989836,
+    "dev_vqa_accuracy": 63.18982387475538,
+    "train_seconds": 381.9171292999963,
+    "dev_seconds": 8.45691269999952,
+    "peak_allocated_mib": 2159.40966796875,
+    "peak_reserved_mib": 2558.0
+  }
+]

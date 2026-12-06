@@ -1,0 +1,3 @@
+﻿variant,deploy_params_m,trainable_params_m,macs_g,online_latency_ms,peak_train_vram_gib,online_parity_max_diff
+D_L336,578.86,27.3,195.83,31.06,1.22,0.125
+E_L336,590.31,38.75,196.59,33.54,3.0,0.1875

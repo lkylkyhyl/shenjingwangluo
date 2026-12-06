@@ -1,0 +1,3 @@
+﻿variant,name,val2014_vqa_acc,yes_no,number,other,what_color,how_many,object_attr,where_who,pairs_both_pct,pairs_both_cnt,small_4504_acc,dev_vqa_acc,best_epoch
+D_L336,D-L336: ViT-L/14@336 Global Norm-FiLM (Top-3000),62.17,81.57,43.94,52.24,54.56,50.25,52.97,39.24,34.04,32380,62.12,62.0,6
+E_L336,E-L336: ViT-L/14@336 MaskCLIP 12x12 Spatial Cross-Attn (Top-3000),68.11,85.29,49.63,59.94,75.0,56.95,58.18,42.52,41.02,39019,67.39,67.89,7

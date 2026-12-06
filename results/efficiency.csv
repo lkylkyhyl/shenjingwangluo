@@ -1,0 +1,7 @@
+﻿variant,name,vocab_size,deploy_params,trainable_params,macs_per_sample,latency_p50_ms,peak_train_vram_mib,train_seconds,online_parity_diff
+A,A: Question-Only Baseline,1000,64705000,1299944,1222103040,13.08,122.6,56.6,0.01562
+B,B: Frozen Global Fusion,1000,152554216,1299944,5630914560,25.69,130.0,60.3,0.01562
+C,C: Global Fusion + Last Text Block,1000,152554216,4452328,5630914560,27.69,223.0,147.2,0.01562
+D,D: Improved Global Fusion + Recipe,1000,157150184,12463848,5635495936,29.36,365.3,433.1,0.02344
+E,E: Spatial Patch Cross-Attn + Dual-Tower,1000,161586409,31470569,5841141760,34.08,1555.6,1176.3,0.04688
+E_v3000,E-3000: Spatial Patch Cross-Attn (Top-3000),3000,163124409,33008569,5842677760,41.66,1659.2,1209.9,0.03125

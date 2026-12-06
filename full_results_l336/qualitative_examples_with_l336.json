@@ -1,0 +1,142 @@
+[
+  {
+    "section": "Complementary pair \u00b7 Image 1",
+    "question_id": 73002,
+    "image_id": 73,
+    "question": "What color is the bike?",
+    "reference": "black",
+    "reference_votes": 8,
+    "predictions": {
+      "A": {
+        "answer": "black",
+        "confidence": 0.26058,
+        "vqa_score": 1.0
+      },
+      "C": {
+        "answer": "black",
+        "confidence": 0.31764,
+        "vqa_score": 1.0
+      },
+      "E": {
+        "answer": "black",
+        "confidence": 0.95961,
+        "vqa_score": 1.0
+      },
+      "E_v3000": {
+        "answer": "black",
+        "confidence": 0.95954,
+        "vqa_score": 1.0
+      },
+      "E_L336": {
+        "answer": "blue",
+        "confidence": 0.56506,
+        "vqa_score": 0.0
+      }
+    }
+  },
+  {
+    "section": "Complementary pair \u00b7 Image 2",
+    "question_id": 519676005,
+    "image_id": 519676,
+    "question": "What color is the bike?",
+    "reference": "white",
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "black",
+        "confidence": 0.26058,
+        "vqa_score": 0.0
+      },
+      "C": {
+        "answer": "white",
+        "confidence": 0.37944,
+        "vqa_score": 1.0
+      },
+      "E": {
+        "answer": "white",
+        "confidence": 0.98979,
+        "vqa_score": 1.0
+      },
+      "E_v3000": {
+        "answer": "white",
+        "confidence": 0.99288,
+        "vqa_score": 1.0
+      },
+      "E_L336": {
+        "answer": "white",
+        "confidence": 0.90053,
+        "vqa_score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Spatial gain (E_v3000 vs C)",
+    "question_id": 139001,
+    "image_id": 139,
+    "question": "How many yellow vases?",
+    "reference": "1",
+    "reference_votes": 9,
+    "predictions": {
+      "A": {
+        "answer": "1",
+        "confidence": 0.37766,
+        "vqa_score": 1.0
+      },
+      "C": {
+        "answer": "0",
+        "confidence": 0.56907,
+        "vqa_score": 0.0
+      },
+      "E": {
+        "answer": "0",
+        "confidence": 0.93629,
+        "vqa_score": 0.0
+      },
+      "E_v3000": {
+        "answer": "1",
+        "confidence": 0.85109,
+        "vqa_score": 1.0
+      },
+      "E_L336": {
+        "answer": "1",
+        "confidence": 0.9659,
+        "vqa_score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Failure case (Counting)",
+    "question_id": 136001,
+    "image_id": 136,
+    "question": "How many animals are in the picture?",
+    "reference": "2",
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "2",
+        "confidence": 0.37285,
+        "vqa_score": 1.0
+      },
+      "C": {
+        "answer": "2",
+        "confidence": 0.59143,
+        "vqa_score": 1.0
+      },
+      "E": {
+        "answer": "2",
+        "confidence": 0.99397,
+        "vqa_score": 1.0
+      },
+      "E_v3000": {
+        "answer": "3",
+        "confidence": 0.75256,
+        "vqa_score": 0.0
+      },
+      "E_L336": {
+        "answer": "2",
+        "confidence": 0.86522,
+        "vqa_score": 1.0
+      }
+    }
+  }
+]

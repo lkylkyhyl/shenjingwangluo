@@ -1,0 +1,359 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+\renewcommand{\dbltopfraction}{0.85}
+\renewcommand{\textfraction}{0.10}
+
+\begin{document}
+
+\title{Register-Free MaskCLIP Spatial Cross-Attention and Dual-Scale Adaptation for Memory-Efficient Visual Question Answering}
+
+% NOTE: Replace the placeholder author block below with your Name, Student ID, Department, and Email before final submission.
+\author{\IEEEauthorblockN{[Your Name] \quad (Student ID: [Your Student ID])}
+\IEEEauthorblockA{\textit{Course Project Report --- Topic 15: Multimodal Visual Question Answering} \\
+\textit{Neural Networks and Deep Learning, [Your Department / University]} \\
+Email: [your.email@university.edu]}}
+
+\maketitle
+
+\begin{abstract}
+Visual Question Answering (VQA) requires joint reasoning over natural images and free-form textual queries spanning color attributes, object recognition, counting, and binary verification. While billion-parameter generative vision-language models achieve strong accuracy, full-parameter fine-tuning is infeasible on consumer 8\,GB GPUs; conversely, standard closed-set dual-encoder baselines that compress each image into a single frozen global vector suffer from language priors, multiplicative feature-norm collapse, and loss of local spatial cues. In this work, we present a systematic, strictly controlled eight-model investigation of closed-set VQA under an 8\,GB VRAM budget (RTX 4060 Laptop GPU), evaluated across both a 37k-question low-data subset and the complete official VQA v2 benchmark (422,295 training, 21,462 development, and all 214,354 official \texttt{val2014} held-out test questions with 95,114 complementary pairs). Starting from three strictly matched OpenCLIP ViT-B/32 baselines---question-only (\texttt{A}: 40.09\%), frozen global fusion (\texttt{B}: 49.85\%), and last-text-block fine-tuning (\texttt{C}: 53.97\%)---we first establish three progressive ViT-B/32 upgrades: normalized FiLM-gated fusion with empirical prior-bias initialization and sum-BCE (\texttt{D}: \textbf{59.69\%}, +5.72\,pp over \texttt{C}), $7{\times}7$ spatial patch cross-attention with bit-exact dual-tower top-2-block tuning (\texttt{E}: \textbf{62.41\%}), and vocabulary expansion to Top-3,000 (\texttt{E-3000}: \textbf{63.48\%}, +9.51\,pp over \texttt{C}). Causal counterfactual intervention on \texttt{E-3000} then reveals two deeper bottlenecks: coarse $7{\times}7$ spatial granularity and dominant-color shortcut suppression by global \texttt{CLS} streams, while naive scaling to ViT-L/14@336 suffers from ViT register collapse (0.0\% spatial object overlap in raw Layer-24 patches). Overcoming both pitfalls via \textbf{Register-Free MaskCLIP value-projected $12{\times}12$ patches}, a \textbf{parameter-free open-vocabulary semantic grounding stream}, \textbf{2-layer 12-head spatial cross-attention}, and \textbf{global-stream modality dropout ($p=0.25$)} on frozen CLIP ViT-L/14@336 (\texttt{E-L336}) raises official \texttt{val2014} accuracy to \textbf{68.11\%} (\textbf{+14.15\,pp} over \texttt{C}, \textbf{+5.95\,pp} over same-backbone global \texttt{D-L336} at 62.17\%, \textbf{75.00\%} color accuracy, \textbf{41.02\%} complementary-pair accuracy) using only \textbf{3.00\,GiB} peak training VRAM and \textbf{33.5\,ms} ($\approx$30\,FPS) end-to-end GPU latency.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Visual Question Answering, CLIP, MaskCLIP, ViT Register Collapse, Spatial Cross-Attention, Multimodal Fusion, VQA v2, Resource-Efficient Training.
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+Visual Question Answering (VQA)~\cite{Antol2015VQA,Goyal2017VQAv2} tasks a model with answering an open-ended natural language question $Q$ about an image $I$. Unlike single-modality classification, a single VQA system must simultaneously handle binary verification (\emph{yes/no}), fine-grained visual attributes (\emph{what color}), object and scene categorization (\emph{what kind of}), spatial relationships (\emph{where}), and discrete enumeration (\emph{how many}).
+
+Two fundamental challenges govern practical VQA modeling. First, human-authored VQA datasets exhibit strong \emph{language priors}~\cite{Goyal2017VQAv2}: a blind question-only model can answer many binary or stereotypical queries correctly without consulting visual evidence at all. VQA v2 explicitly mitigates this bias through \emph{complementary image pairs}---two visually similar scenes paired with the identical question but distinct ground-truth answers---making paired evaluation a stringent test of genuine visual grounding. Second, there is a sharp trade-off between accuracy and compute. Early two-stage pipelines~\cite{Anderson2018UpDn,Kim2018BAN,Yu2019MCAN} relied on heavy Faster R-CNN region detectors pre-trained on Visual Genome, while vision-language pre-training (VLP) models~\cite{Kim2021ViLT,Li2022BLIP} and multimodal LLMs~\cite{Liu2024LLaVA15} typically require multi-GPU clusters.
+
+On consumer single-GPU hardware (8\,GB VRAM), closed-set answer classification over a pretrained CLIP dual encoder~\cite{Radford2021CLIP,Ilharco2021OpenCLIP} offers a fast, self-contained alternative. However, straightforward global-vector CLIP baselines that pool an image into a single vector and fuse it via a shallow MLP~\cite{Shen2022CLIPViL} plateau around 44--54\% VQA accuracy. Through diagnostic analysis of training dynamics, representation geometry, and causal counterfactual probes, we uncover four concrete bottlenecks behind this gap:
+\begin{enumerate}
+    \item \emph{Feature-norm collapse and epoch-1 optimization shock:} When L2-normalized vectors $v, q \in \mathbb{R}^{d}$ are multiplied element-wise, $\|v \odot q\|_2 \approx 1/\sqrt{d}$ ($\approx 0.044$ at $d=512$)---over $20\times$ smaller than $\|v\|_2 = \|q\|_2 = 1$---starving multiplicative gradients in unnormalized MLPs, while zero-bias heads output $p \approx 0.5$ across all $K$ classes initially.
+    \item \emph{Coarse spatial collapse and dominant-color shortcuts:} Discarding patch tokens erases object locality and counting structure; even $7{\times}7$ ViT-B/32 patches combined with unfrozen vision blocks and unregularized global \texttt{CLS} bypass still suffer from dominant-object color leakage on small peripheral targets.
+    \item \emph{ViT-Large register token collapse:} When scaling to higher-resolution CLIP ViT-L/14@336 ($24{\times}24$ patches)~\cite{Dosovitskiy2021ViT}, self-attention in final ViT blocks repurposes low-information background patches as global ``register'' tokens~\cite{Darcet2024Registers}, collapsing raw Layer-24 spatial patch alignment to 0.0\% object hit rate on peripheral targets.
+    \item \emph{Scale-dependent vocabulary truncation:} Restricting answers to Top-1,000 imposes a 7.76\,pp oracle ceiling penalty on VQA v2, yet blindly expanding to Top-3,000 degrades generalization under scarce training data.
+\end{enumerate}
+
+To resolve every bottleneck under strict experimental controls, we build a reproducible end-to-end pipeline and evaluate eight progressively upgraded architectures (\texttt{A}--\texttt{E-3000} on ViT-B/32, plus \texttt{D-L336} and \texttt{E-L336} on ViT-L/14@336) across both a 37k subset and the complete official VQA v2 \texttt{val2014} benchmark (214,354 questions). Our contributions are fourfold:
+\begin{itemize}
+    \item \textbf{Verified matched baselines \& zero-overhead fusion (\texttt{A}--\texttt{D}):} Sharing identical SHA-256 head initialization across \texttt{A}--\texttt{C} and official ten-annotator leave-one-out scoring, fixing $v \odot q$ norm collapse via normalized FiLM gating~\cite{Perez2018FiLM}, prior-bias initialization, sum-BCE, and cosine scheduling (\texttt{D}) gains \textbf{+5.72\,pp} over \texttt{C} (53.97\% $\rightarrow$ 59.69\%) at +1.9\,ms extra latency.
+    \item \textbf{Spatial cross-attention \& vocabulary crossover on ViT-B/32 (\texttt{E} / \texttt{E-3000}):} Retaining all 50 visual tokens with 2-layer cross-attention~\cite{Vaswani2017Attention} and bit-exact layer-10 dual-tower caching reaches \textbf{62.41\%} ($K=1000$) and \textbf{63.48\%} ($K=3000$, +9.51\,pp over \texttt{C}) in 2.17\,GiB VRAM, while cross-scale evaluation uncovers a clean 37k vs.\ 422k vocabulary crossover ($-0.57$\,pp vs.\ $+1.07$\,pp).
+    \item \textbf{Register-Free MaskCLIP ViT-L/14@336 architecture (\texttt{E-L336}):} Combining direct $336{\times}336$ full-image resize, frozen ViT-L/14 vision with Register-Free MaskCLIP value-projected $12{\times}12$ patches~\cite{Zhou2022MaskCLIP}, a parameter-free open-vocabulary grounding stream, 12-head cross-attention, and global-stream modality dropout ($p=0.25$) surges to \textbf{68.11\%} official \texttt{val2014} accuracy (\textbf{+14.15\,pp} over \texttt{C}, \textbf{+5.95\,pp} over same-backbone global \texttt{D-L336}, \textbf{75.00\%} color accuracy, \textbf{41.02\%} complementary-pair rate) in 3.00\,GiB peak VRAM and 33.5\,ms latency.
+    \item \textbf{Causal interpretability \& live interactive demo:} Zero-overlap counterfactual interventions expose dominant-color leakage in \texttt{E-3000} and confirm its elimination in \texttt{E-L336}, accompanied by a real-time Gradio web demo visualizing live $12{\times}12$ MaskCLIP attention heatmaps across all progression tiers.
+\end{itemize}
+
+% ============================================================================
+\section{Dataset and Evaluation Protocol}
+\subsection{Data Sources, Licensing, and Strictly Image-Disjoint Splits}
+We use the public \textbf{VQA v2} dataset~\cite{Goyal2017VQAv2} paired with \textbf{MS COCO 2014} images~\cite{Lin2014COCO}, adhering to VQA Consortium and COCO license terms (no private or personal biometric data are collected). Every question carries 10 independent human annotations. Because official \texttt{test-dev}/\texttt{test-std} labels are withheld on an external server, we evaluate final generalization on the complete official \texttt{val2014} split without ever using \texttt{val2014} for training or model selection.
+
+To study both low-data and full-scale regimes under strict leakage prevention, we enforce zero image overlap across all splits (verified programmatically via set-intersection assertions on \texttt{image\_id}):
+\begin{enumerate}
+    \item \textbf{Full VQA v2 Benchmark (Primary):} All 82,783 unique \texttt{train2014} images are permuted (seed 42) into \textbf{78,783 training images (422,295 QA)} and \textbf{4,000 disjoint development images (21,462 QA)} for epoch selection. The \textbf{complete official \texttt{val2014} split (40,504 images, 214,354 QA)} serves as the locked test set, together with all \textbf{95,114 official complementary pairs}.
+    \item \textbf{Small-Scale Subset (Scaling Study):} We run the six ViT-B/32 variants on an image-disjoint subset of \textbf{6,898 \texttt{train2014} images (36,984 QA)}, \textbf{869 \texttt{val2014} validation images (5,024 QA)}, and \textbf{869 \texttt{val2014} test images (4,504 QA)}. All 4,504 small-test questions appear verbatim inside official \texttt{val2014}, enabling exact apples-to-apples scaling comparison across data volume and vision backbones.
+\end{enumerate}
+
+Table~\ref{tab:dataset} summarizes split sizes, answer-type distributions, and fixed-vocabulary coverage across both regimes.
+
+\begin{table}[!t]
+\centering
+\caption{Dataset Splits, Answer-Type Counts, and Vocabulary Coverage (Built Strictly from Each Training Split)}
+\label{tab:dataset}
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Split} & \textbf{Images} & \textbf{Total QA} & \textbf{Yes/No} & \textbf{Number} & \textbf{Other} & \textbf{1k / 3k Cov.} \\
+\midrule
+\multicolumn{7}{l}{\emph{Full VQA v2 Benchmark (Primary)}} \\
+Train (\texttt{train2014}) & 78,783 & 422,295 & 157,891 & 55,612 & 208,792 & 95.3\% / 97.9\% \\
+Dev (\texttt{train2014})   & 4,000  & 21,462  & 7,997   & 2,844  & 10,621  & 95.3\% / 97.9\% \\
+Test (Full \texttt{val2014}) & 40,504 & 214,354 & 80,541  & 28,134 & 105,679 & 95.2\% / 97.8\% \\
+\midrule
+\multicolumn{7}{l}{\emph{Small-Scale VQA v2 Subset (Data-Scaling Study)}} \\
+Train (\texttt{train2014}) & 6,898  & 36,984  & 13,668  & 4,866  & 18,450  & 96.0\% / 99.3\% \\
+Val (\texttt{val2014})     & 869    & 5,024   & 1,869   & 670    & 2,485   & 95.2\% / 97.6\% \\
+Test (\texttt{val2014})    & 869    & 4,504   & 1,642   & 605    & 2,257   & 94.7\% / 97.4\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Preprocessing, Vocabulary Construction, and OOV Handling}
+For ViT-B/32 baselines (\texttt{A}--\texttt{E-3000}), RGB images follow standard CLIP evaluation preprocessing: shortest-side bicubic resize to 224 and center-crop to $224{\times}224$. For ViT-L/14@336 (\texttt{D-L336}, \texttt{E-L336}), we adopt \textbf{direct full-image bicubic resize to $336{\times}336$ without center cropping} (matching modern VQA/VLP protocols~\cite{Li2022BLIP,Liu2024LLaVA15}), preserving peripheral objects and edge counts that center-cropping discards on 4:3/3:2 COCO scenes. All images use CLIP normalization ($\mu=(0.4815, 0.4578, 0.4082)$, $\sigma=(0.2686, 0.2613, 0.2758)$), avoiding horizontal flips that corrupt directional VQA labels. Questions are BPE-tokenized to $L=32$ (identical across ViT-B/32 and ViT-L/14@336, with \textbf{zero truncations} across all 658,111 questions).
+
+Answers follow exact official VQA v2 normalization~\cite{Antol2015VQA,Goyal2017VQAv2}. Candidate vocabularies ($K \in \{1000, 3000\}$) are built strictly from training annotator votes. Training filters out zero-coverage questions (retaining 402,559 at $K=1000$ and 413,527 at $K=3000$), while \textbf{all} dev/test questions---including out-of-vocabulary (OOV) ground truths---remain in the evaluation denominator (scoring 0.0 when unmatched).
+
+\subsection{Official VQA v2 Metric, Oracle Ceilings, and Paired Statistics}
+We compute exact official ten-annotator leave-one-out VQA accuracy~\cite{Goyal2017VQAv2}: for predicted answer $\hat{a}$ and ten ground-truth annotations $\{g_1,\dots,g_{10}\}$ containing $m$ matches,
+\begin{equation}
+s(\hat{a}) = \frac{1}{10} \sum_{j=1}^{10} \min\!\left(\frac{1}{3}\sum_{i \neq j} \mathbb{I}[g_i = \hat{a}],\; 1\right),
+\label{eq:vqa_score}
+\end{equation}
+mapping $m=0,1,2,3,\ge 4$ to $0.0, 0.3, 0.6, 0.9, 1.0$. On full \texttt{val2014}, the all-human oracle ceiling is \textbf{96.39\%}; Top-1,000 caps accuracy at \textbf{88.63\%} (7.76\,pp cost), while Top-3,000 raises it to \textbf{92.30\%} (4.09\,pp cost). We additionally report per-\texttt{answer\_type}, per-\texttt{question\_type}, in-vocabulary Macro-F1, \textbf{Complementary Pair Accuracy} (both images scoring 1.0 across all 95,114 official pairs), and paired image-cluster bootstrap 95\% confidence intervals over all 40,504 test images.
+
+% ============================================================================
+\section{Method}
+\subsection{Task Formulation and Eight-Model Controlled Progression}
+We formulate VQA as closed-set multi-label soft classification over $K$ candidate answers with soft targets $y_{n,c} \in \{0, 0.3, 0.6, 0.9, 1.0\}$ matching~\eqref{eq:vqa_score}. Our eight-model ladder spans two OpenCLIP backbones~\cite{Radford2021CLIP,Ilharco2021OpenCLIP}: six models on \texttt{ViT-B-32-quickgelu} (\texttt{openai}, $224{\times}224$, $7{\times}7$ grid, $d=512$) and two scaled models on \texttt{ViT-L-14-336-quickgelu} (\texttt{openai}, $336{\times}336$, $24{\times}24 \rightarrow 12{\times}12$ grid, $d=768$). Fig.~\ref{fig:arch} presents our flagship \texttt{E-L336} architecture and the full eight-model progression:
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.99\textwidth]{figures/fig1_architecture.pdf}
+\caption{Overview of our flagship \texttt{E-L336} architecture (CLIP ViT-L/14@336 with Register-Free MaskCLIP $12{\times}12$ Spatial Cross-Attention, Open-Vocabulary Semantic Grounding, and Global-Stream Modality Dropout) and the complete eight-model controlled progression (\texttt{A} $\rightarrow$ \texttt{E-3000} on ViT-B/32; \texttt{D-L336} $\rightarrow$ \texttt{E-L336} on ViT-L/14@336) evaluated on all 214,354 official \texttt{val2014} questions.}
+\label{fig:arch}
+\end{figure*}
+
+\begin{itemize}
+    \item \textbf{\texttt{A}, \texttt{B}, \texttt{C} (Matched ViT-B/32 Baselines, $K=1000$):} Sharing identical classification head $\text{Linear}(1536,512)\!\rightarrow\!\text{ReLU}\!\rightarrow\!\text{Drop}(0.2)\!\rightarrow\!\text{Linear}(512,K)$ and exact SHA-256 initial weights: \texttt{A} feeds zero-padded $[0, q, 0]$ (question-only); \texttt{B} adds frozen global image vector $[v, q, v \odot q]$; \texttt{C} unfreezes the final CLIP text block (reference baseline).
+    \item \textbf{\texttt{D} (Normalized FiLM Global Fusion, ViT-B/32, $K=1000$):} Retains single global vectors $(v, q)$ while introducing interaction L2-normalization, symmetric FiLM gating, prior-bias initialization, sum-BCE, cosine scheduling, and top-2 text tuning.
+    \item \textbf{\texttt{E} \& \texttt{E-3000} ($7{\times}7$ Spatial Cross-Attention, ViT-B/32, $K \in \{1000, 3000\}$):} Retains all 50 visual tokens and 32 text tokens with 2-layer 8-head cross-attention and dual-tower top-2-block fine-tuning via bit-exact layer-10 chunked caching.
+    \item \textbf{\texttt{D-L336} (Global Control on ViT-L/14@336, $K=3000$):} Applies Model \texttt{D}'s exact normalized FiLM global head ($d=768$, hidden $1024$) and top-2 text tuning strictly to the frozen ViT-L/14@336 global \texttt{CLS} token, isolating backbone scaling from spatial architecture.
+    \item \textbf{\texttt{E-L336} (Flagship MaskCLIP $12{\times}12$ Spatial Cross-Attention, ViT-L/14@336, $K=3000$):} Replaces raw patches with Register-Free MaskCLIP $12{\times}12$ spatial tokens, adds an open-vocabulary grounding stream $v_{\text{ground}}$ anchored by frozen $q_{\text{clip}}$, stacks 2-layer 12-head cross-attention, and applies global-stream modality dropout ($p=0.25$).
+\end{itemize}
+
+\subsection{Fixing Global Fusion Geometry and Optimization (\texttt{D} / \texttt{D-L336})}
+For L2-normalized vectors $v, q \in \mathbb{R}^{d}$, element-wise multiplication suffers severe norm shrinkage:
+\begin{equation}
+\|v \odot q\|_2 = \sqrt{\sum_{i=1}^{d} v_i^2 q_i^2} \approx \frac{1}{\sqrt{d}} \in \{0.044,\; 0.036\} \ll 1,
+\label{eq:norm_collapse}
+\end{equation}
+attenuating cross-modal gradients by $>20\times$ in unnormalized MLPs (\texttt{B}/\texttt{C}). Model \texttt{D} (and \texttt{D-L336}) explicitly L2-normalizes both multiplicative and difference terms and applies symmetric FiLM gating~\cite{Perez2018FiLM}:
+\begin{align}
+\tilde{v} &= \phi_v(v) \odot \bigl(1 + \sigma(W_{gv}\phi_q(q))\bigr), \\
+\tilde{q} &= \phi_q(q) \odot \bigl(1 + \sigma(W_{gq}\phi_v(v))\bigr), \\
+h_0 &= \text{Proj}\!\left(\bigl[\tilde{v},\; \tilde{q},\; \text{LN}(\widehat{v \odot q}),\; \text{LN}(\widehat{|v - q|})\bigr]\right),
+\end{align}
+followed by a pre-normalized residual GELU block (dropout $0.3$). Three optimization upgrades pair with this head: (i) \textbf{Sum-over-classes Soft-BCE} $\mathcal{L}_{\text{sum}} = \frac{1}{B}\sum_{n=1}^{B}\sum_{c=1}^{K}\text{BCEWithLogits}(z_{n,c}, y_{n,c})$, preventing $1/K$ positive-gradient dilution; (ii) \textbf{Empirical Prior-Bias Initialization} $b_{\text{out},c} = \log\frac{p_c}{1-p_c}$ from clipped empirical training means $p_c \in [10^{-4}, 0.99]$, eliminating epoch-1 loss shock; and (iii) \textbf{Decoupled AdamW}~\cite{Loshchilov2019AdamW} (weight decay $0.02$ on matrices, $0$ on biases/norms) with gradient clipping ($\le 1.0$) and 0.5-epoch linear warmup + cosine decay.
+
+\subsection{Spatial Cross-Attention on ViT-B/32 (\texttt{E} / \texttt{E-3000})}
+Models \texttt{E} and \texttt{E-3000} project all 50 visual tokens (\texttt{CLS} + $7{\times}7$ patches) from Vision Block 11 into CLIP's 512-d aligned space, add learnable 2D positional embeddings, and apply $M=2$ Pre-LN Question-to-Image Multi-Head Cross-Attention blocks (8 heads, width 512, FFN ratio 2):
+\begin{align}
+T^{(\ell')} &= T^{(\ell-1)} + \text{MHA}\!\left(\text{LN}(T^{(\ell-1)}),\; \text{LN}(V),\; \text{LN}(V)\right), \\
+T^{(\ell)}  &= T^{(\ell')} + \text{FFN}\!\left(\text{LN}(T^{(\ell')})\right), \qquad \ell \in \{1,2\}.
+\end{align}
+Masked attentive text pooling ($\le j_{\text{EOS}}$) yields $f_{\text{cross}}$ and question-guided multi-head visual pooling yields $v_{\text{att}}$, fused with $(v, q, \widehat{v \odot q}, \widehat{v_{\text{att}} \odot q})$ in a 6-stream gated residual classifier while unfreezing the top 2 blocks of both CLIP towers.
+
+\subsection{Overcoming ViT-Large Register Collapse via MaskCLIP (\texttt{E-L336})}
+Scaling our spatial architecture from ViT-B/32 to CLIP ViT-L/14@336 ($336{\times}336$, 24 vision blocks of width 1024, $24{\times}24 = 576$ native $14{\times}14$ patches, $d=768$) exposed a critical failure of naive final-layer patch extraction: in deep ViT-Large encoders, final-block self-attention concentrates global scene summaries into high-norm background ``register'' patches~\cite{Darcet2024Registers}. On a diagnostic out-of-distribution scene containing a dominant red building and peripheral green trees/leaves, \textbf{0.0\%} of the Top-5 Layer-24 and Layer-23 patches aligned with \emph{green tree}, \emph{green leaf}, or \emph{red building} actually landed on the target objects---all five collapsed into empty sky tokens.
+
+We eliminate register collapse cleanly using \textbf{MaskCLIP value projection}~\cite{Zhou2022MaskCLIP} on the final frozen vision block (Block 23). Denoting the penultimate hidden patch states as $H_v^{(23)} \in \mathbb{R}^{576 \times 1024}$, we retain the standard Layer-24 \texttt{CLS} vector $v_{\text{cls}} \in \mathbb{R}^{768}$ for global context, while bypassing final self-attention mixing for spatial patches via Block 23's value and output linear maps ($W_V, W_O$) followed by \texttt{ln\_post} and visual projection $P_v \in \mathbb{R}^{1024 \times 768}$:
+\begin{equation}
+F_{\text{mc}}^{(24)} = \text{LN}_{\text{post}}\!\bigl(W_O W_V \text{LN}_1(H_v^{(23)})\bigr) P_v \in \mathbb{R}^{576 \times 768}.
+\label{eq:maskclip}
+\end{equation}
+Exact $2{\times}2$ spatial average pooling compresses $F_{\text{mc}}^{(24)}$ to a $12{\times}12$ grid $V_{\text{mc}} \in \mathbb{R}^{144 \times 768}$ ($3\times$ more spatial tokens than ViT-B/32, computed from $14{\times}14$ fine patches). On the exact same diagnostic scene, MaskCLIP immediately raises Top-5 spatial object overlap from 0.0\% to \textbf{55.3\%} (\emph{green tree}), \textbf{36.3\%} (\emph{green leaf}), and \textbf{89.4\%} (\emph{red building}).
+
+To prevent dominant-color shortcuts and preserve open-vocabulary localization after VQA fine-tuning, \texttt{E-L336} introduces three architectural safeguards over \texttt{E-3000}:
+\begin{enumerate}
+    \item \textbf{Frozen Open-Vocabulary Vision + Dual Text Suffix:} Keeping all 24 ViT-L/14 vision blocks frozen (as in LLaVA-1.5~\cite{Liu2024LLaVA15}) preserves 400M-pair visual semantics, while the text tower maintains both a frozen CLIP anchor $q_{\text{clip}} \in \mathbb{R}^{768}$ and a fine-tuned top-2-block suffix ($q, T^{(0)}$).
+    \item \textbf{Dual-Path $12{\times}12$ Spatial Interaction (Strictly Excluding \texttt{CLS}):} Alongside 2-layer 12-head cross-attention ($d=768$) producing $(f_{\text{cross}}, v_{\text{att}})$ strictly over the 144 MaskCLIP patches (so spatial keys cannot copy \texttt{CLS}), a \emph{parameter-free open-vocabulary semantic grounding stream} queries normalized patches directly with frozen $q_{\text{clip}}$ via learnable temperature $\tau \in [10, 60]$ (initialized at 32.0):
+    \begin{align}
+    w_{\text{g}} &= \text{softmax}\!\bigl(\tau \hat{V}_{\text{mc}} q_{\text{clip}}\bigr), \\
+    v_{\text{g}} &= \text{L2Norm}\!\left(\sum_{i=1}^{144} w_{\text{g},i} V_{\text{mc},i}\right).
+    \label{eq:open_ground}
+    \end{align}
+    \item \textbf{Anti-Shortcut 7-Stream Fusion with Global Modality Dropout:} A 7-stream LayerNorm gated residual head ($5376 \rightarrow 1024 \rightarrow 3000$) fuses $[v_{\text{cls}}, q, \widehat{v_{\text{cls}}\odot q}, v_{\text{att}}, f_{\text{cross}}, v_{\text{g}}, \widehat{v_{\text{g}}\odot q}]$. During training, \textbf{Global-Stream Modality Dropout ($p=0.25$)} randomly zeros out the global streams $(v_{\text{cls}}, \widehat{v_{\text{cls}}\odot q})$ per sample (with inverted scaling $1/(1-p)$), forcing the spatial streams to solve color, attribute, and counting queries independently rather than deferring to global scene shortcuts.
+\end{enumerate}
+
+\subsection{Memory-Efficient 8\,GB VRAM Systems Engineering}
+Both backbones train cleanly on a single 8\,GB laptop GPU with 16\,GB host RAM via three exact techniques: (i) \textbf{chunked FP16 visual zip streaming} directly from \texttt{train2014.zip}/\texttt{val2014.zip} in parallel threads---layer-10 $H_v^{(10)}$ at 378\,MiB/chunk (6.05\,GB train, 8.5\,min total, FP32 split parity $1.04{\times}10^{-7}$) for ViT-B/32, and resumable 4,000-image chunks of $[145, 768]$ FP16 MaskCLIP+\texttt{CLS} tensors at 891\,MiB/chunk (27.5\,GB total across 123,287 images, 51.4\,min) for ViT-L/14@336; (ii) \textbf{online frozen text prefix} (blocks 0--9 run in FP16/BF16 \texttt{no\_grad}, eliminating 14--32\,GB of text disk cache); and (iii) \textbf{compact $[N, 10]$ sparse targets} (12\,MB vs.\ 1.27\,GB dense at $K=3000$) scattered on GPU via \texttt{scatter\_add\_}. Peak training VRAM remains only \textbf{2.17\,GiB} (\texttt{E-3000}) and \textbf{3.00\,GiB} (\texttt{E-L336}).
+
+% ============================================================================
+\section{Experiments}
+\subsection{Experimental Setup and Preflight Verification}
+All experiments run on one \textbf{NVIDIA GeForce RTX 4060 Laptop GPU (8\,GB VRAM)} with Python 3.13, PyTorch 2.10.0+cu128 (CUDA 12.8)~\cite{Paszke2019PyTorch}, and mixed precision (FP16 for ViT-B/32; native Ada Lovelace BF16 TensorCores for ViT-L/14@336). Automated preflight checks verified zero split overlap, exact cached-vs-online forward parity ($1.04{\times}10^{-7}$ FP32 on B/32; $1.95{\times}10^{-3}$ FP16 on L/14@336), 100\% gradient flow strictly on unfrozen layers, and identical SHA-256 initial heads across \texttt{A}--\texttt{C} (\texttt{30e9952640d8...}).
+
+On full VQA v2, batch size is 128: \texttt{A}--\texttt{C} train for 10 epochs (constant lr $3{\times}10^{-4}$ head, $10^{-5}$ text-1, mean-BCE), while \texttt{D}--\texttt{E-3000} and \texttt{D-L336}/\texttt{E-L336} train for 8 epochs (head lr $1.2{\times}10^{-3}$ / $1.0{\times}10^{-3}$, cross-attn lr $5{\times}10^{-4}$ / $4{\times}10^{-4}$, backbone lr $2.5\text{--}3{\times}10^{-5}$, 0.5-epoch warmup + cosine decay, sum-BCE). On the 37k small-scale study, batch size is 64 (20/25 epochs). Best checkpoints are chosen strictly by \texttt{dev}/\texttt{val} VQA Accuracy and evaluated \textbf{once} on the locked test split.
+
+\subsection{Main Quantitative Results on Full Official \texttt{val2014}}
+Table~\ref{tab:main_results} reports complete held-out results across all 214,354 official \texttt{val2014} questions for all eight models, and Table~\ref{tab:bootstrap} summarizes paired image-cluster bootstrap 95\% confidence intervals for each controlled step.
+
+\begin{table*}[!t]
+\centering
+\caption{Main Results on Complete Official VQA v2 \texttt{val2014} (214,354 Questions, 40,504 Images, Official Ten-Annotator Leave-One-Out Scoring)}
+\label{tab:main_results}
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcrrrrrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Backbone} & \textbf{Vocab} & \textbf{Best} & \textbf{Dev} & \textbf{val2014} & \textbf{Yes/No} & \textbf{Number} & \textbf{Other} & \textbf{What color} & \textbf{How many} & \textbf{Macro-F1} & \textbf{Comp. Pairs} \\
+ & & ($K$) & \textbf{Ep.} & \textbf{VQA \%} & \textbf{VQA \%} & \textbf{\%} & \textbf{\%} & \textbf{\%} & \textbf{\%} & \textbf{\%} & \textbf{In-Voc \%} & \textbf{(/ 95,114)} \\
+\midrule
+\texttt{A}: Question-Only Baseline       & Text-B/32 & 1,000 & 10 & 40.06 & 40.09 & 66.22 & 29.74 & 22.93 & 36.84 & 34.38 & 10.35 &  7,680 (8.1\%) \\
+\texttt{B}: Frozen Global Fusion         & ViT-B/32  & 1,000 & 10 & 50.04 & 49.85 & 69.17 & 35.60 & 38.92 & 51.40 & 41.52 & 21.45 & 19,848 (20.9\%) \\
+\texttt{C}: Global Fusion + Text-1       & ViT-B/32  & 1,000 & 10 & 53.68 & 53.97 & 70.85 & 37.96 & 45.37 & 52.91 & 43.64 & 29.54 & 20,918 (22.0\%) \\
+\texttt{D}: Norm-FiLM Global + Recipe    & ViT-B/32  & 1,000 &  7 & 59.45 & 59.69 & 80.42 & 40.70 & 48.94 & 56.99 & 46.55 & 36.45 & 29,859 (31.4\%) \\
+\texttt{E}: $7{\times}7$ Spatial XAttn   & ViT-B/32  & 1,000 &  8 & 62.77 & 62.41 & 81.46 & 42.15 & 53.27 & 73.49 & 48.48 & \textbf{38.50} & 33,358 (35.1\%) \\
+\texttt{E-3000}: $7{\times}7$ Spatial (3k) & ViT-B/32 & 3,000 & 7 & 63.24 & 63.48 & 81.51 & 42.88 & 55.21 & 73.94 & 49.17 & 21.89 & 33,919 (35.7\%) \\
+\midrule
+\texttt{D-L336}: Global Norm-FiLM (3k)   & ViT-L/14@336 & 3,000 & 6 & 62.00 & 62.17 & 81.57 & 43.94 & 52.24 & 54.56 & 50.25 & 23.48 & 32,380 (34.0\%) \\
+\texttt{E-L336}: MaskCLIP $12{\times}12$ & ViT-L/14@336 & 3,000 & 7 & \textbf{67.89} & \textbf{68.11} & \textbf{85.29} & \textbf{49.63} & \textbf{59.94} & \textbf{75.00} & \textbf{56.95} & 27.75 & \textbf{39,019 (41.0\%)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table}[!t]
+\centering
+\caption{Controlled Incremental Gains on Full \texttt{val2014} (Paired Image-Cluster Bootstrap Over 40,504 Images)}
+\label{tab:bootstrap}
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Controlled Contrast} & \textbf{$\Delta$ VQA (pp)} & \textbf{95\% Bootstrap CI} \\
+\midrule
+\texttt{B} $-$ \texttt{A} (Adding frozen visual vector)          & $+9.76$  & $[+9.56,\; +9.96]$ \\
+\texttt{C} $-$ \texttt{B} (Unfreezing last text block)           & $+4.12$  & $[+3.97,\; +4.26]$ \\
+\texttt{D} $-$ \texttt{C} (Norm-FiLM + optimization recipe)      & $+5.72$  & $[+5.54,\; +5.90]$ \\
+\texttt{E} $-$ \texttt{D} ($7{\times}7$ spatial XAttn + dual-tower) & $+2.72$ & $[+2.55,\; +2.89]$ \\
+\texttt{E-3000} $-$ \texttt{E} (Vocab $1000 \rightarrow 3000$)   & $+1.07$  & $[+0.93,\; +1.21]$ \\
+\texttt{E-L336} $-$ \texttt{D-L336} (MaskCLIP $12{\times}12$ on L/14) & $\mathbf{+5.95}$ & $\mathbf{[+5.78,\; +6.13]}$ \\
+\midrule
+\texttt{E-3000} $-$ \texttt{C} (Total ViT-B/32 gain over \texttt{C}) & $+9.51$  & $[+9.31,\; +9.71]$ \\
+\texttt{E-L336} $-$ \texttt{E-3000} (Backbone + MaskCLIP upgrade) & $+4.64$  & \emph{(exact $\Delta$ on 214k QA)} \\
+\texttt{E-L336} $-$ \texttt{C} (Total gain over ref. \texttt{C}) & $\mathbf{+14.15}$ & \emph{(exact $\Delta$ on 214k QA)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Every controlled upgrade yields decisive, interpretable improvements (Figs.~\ref{fig:curves} and~\ref{fig:types}):
+\begin{itemize}
+    \item \textbf{Baselines \& Global Geometry (\texttt{A} $\rightarrow$ \texttt{D}, 40.09\% $\rightarrow$ 59.69\%):} Adding frozen vision (\texttt{B}, +9.76\,pp) and tuning the last text block (\texttt{C}, +4.12\,pp) confirm visual grounding and interrogative text adaptation. Fixing $v \odot q$ norm collapse with FiLM gating, prior-bias initialization, and sum-BCE (\texttt{D}) delivers \textbf{+5.72\,pp} over \texttt{C}, including a +9.57\,pp surge on \emph{Yes/No} (70.85\% $\rightarrow$ 80.42\%).
+    \item \textbf{Spatial Cross-Attention on ViT-B/32 (\texttt{D} $\rightarrow$ \texttt{E} $\rightarrow$ \texttt{E-3000}, 59.69\% $\rightarrow$ 63.48\%):} Restoring all 50 visual tokens (\texttt{E}) adds +2.72\,pp overall and surges \emph{What color} by \textbf{+16.50\,pp} (56.99\% $\rightarrow$ 73.49\%); expanding to Top-3,000 (\texttt{E-3000}) reaches 63.48\% (+9.51\,pp over \texttt{C}) and 35.7\% on complementary pairs.
+    \item \textbf{Backbone Scaling Without Spatial Tokens Is Insufficient (\texttt{D-L336}: 62.17\%):} Upgrading to the $3.6\times$-larger ViT-L/14@336 global \texttt{CLS} token (\texttt{D-L336}) raises global accuracy by +2.48\,pp over \texttt{D} (59.69\% $\rightarrow$ 62.17\%), yet still \emph{trails} the much smaller ViT-B/32 spatial model \texttt{E-3000} (63.48\%)---especially on \emph{What color} (54.56\% vs.\ 73.94\%)---proving that global pooling remains a fundamental bottleneck regardless of encoder scale.
+    \item \textbf{Register-Free MaskCLIP $12{\times}12$ Breakthrough (\texttt{E-L336}: 68.11\%):} Unlocking Register-Free MaskCLIP $12{\times}12$ spatial tokens, open-vocabulary grounding (whose learnable temperature spontaneously sharpens from $\tau=32.0$ to $60.0$ by epoch 2), 12-head cross-attention, and global-stream dropout ($p=0.25$) catapults accuracy by \textbf{+5.95\,pp} over same-backbone \texttt{D-L336} ($[+5.78, +6.13]$) and \textbf{+4.64\,pp} over \texttt{E-3000} to \textbf{68.11\%} (+14.15\,pp over \texttt{C}). Gains span every single category: \emph{Yes/No} \textbf{85.29\%}, \emph{Number} \textbf{49.63\%} (+6.75\,pp over \texttt{E-3000}), \emph{Other} \textbf{59.94\%}, \emph{What color} \textbf{75.00\%} (+20.44\,pp over \texttt{D-L336}), \emph{How many} \textbf{56.95\%} (+7.78\,pp over \texttt{E-3000}), \emph{Object/Attr} \textbf{58.18\%}, \emph{Where/Who} \textbf{42.52\%}, and \textbf{39,019 / 95,114 (41.0\%)} complementary pairs (+5,100 pairs over \texttt{E-3000}).
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig2_training_curves.pdf}
+\caption{Training dynamics across all eight models on full VQA v2 \texttt{train2014} (422k QA). (a) Dev VQA accuracy shows \texttt{E-L336} opening a decisive margin from epoch 1 (59.46\%) and peaking at \textbf{67.89\%} (epoch 7), far surpassing both ViT-B/32 \texttt{E-3000} (63.24\%) and global \texttt{D-L336} (62.00\%). (b) Relative training loss normalized by epoch 1 contrasts uninitialized baseline epoch-1 negative-bias shock (\texttt{A}--\texttt{C}) against smooth convergence under empirical prior-bias initialization (\texttt{D}--\texttt{E-L336}).}
+\label{fig:curves}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig3_answer_and_question_types.pdf}
+\caption{Fine-grained accuracy across all 214,354 official \texttt{val2014} questions for all eight models. (a) Answer types highlight \texttt{E-L336}'s broad leaps on \emph{Yes/No} (85.3\%), \emph{Number} (49.6\%), and \emph{Other} (59.9\%). (b) Question buckets expose why global \texttt{D-L336} stalls at 54.6\% on \emph{What color}, while Register-Free MaskCLIP $12{\times}12$ spatial grounding (\texttt{E-L336}) leaps +20.4\,pp to \textbf{75.0\%} and pushes \emph{How many} to \textbf{57.0\%}.}
+\label{fig:types}
+\end{figure*}
+
+\subsection{Data Scaling and the Vocabulary-Size Crossover}
+Table~\ref{tab:scaling} and Fig.~\ref{fig:scaling}(a) compare models trained on 37k vs.\ 422k questions on the \textbf{exact same 4,504 held-out \texttt{val2014} questions}. Scaling training data $11.4\times$ boosts every architecture, with high-capacity spatial models benefiting most (\texttt{E-3000}: +13.56\,pp), and upgrading to \texttt{E-L336} lifts this identical slice further to \textbf{67.39\%} (+17.79\,pp over 37k \texttt{E-3000}). Crucially, the cross-scale study reveals a sharp \textbf{vocabulary-size crossover}: at 37k questions, Top-3,000 slightly \emph{hurts} (\texttt{E} 50.17\% vs.\ \texttt{E-3000} 49.60\%, $\Delta=-0.57$\,pp) due to sparse tail supervision; at 422k questions, the ranking inverts decisively (\texttt{E-3000} outperforms \texttt{E} by +1.69\,pp on the 4,504 slice and +1.07\,pp on full \texttt{val2014}).
+
+\begin{table}[!t]
+\centering
+\caption{Data \& Backbone Scaling on Identical 4,504 Held-Out \texttt{val2014} Questions (Small 37k vs.\ Full 422k Training)}
+\label{tab:scaling}
+\setlength{\tabcolsep}{3.4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Vocab} & \textbf{Small (37k)} & \textbf{Full (422k)} & \textbf{Gain vs.\ 37k} \\
+\midrule
+\texttt{A}: Question-Only (B/32)      & 1,000 & 33.69\% & 40.02\% & $+6.33$\,pp \\
+\texttt{B}: Frozen Fusion (B/32)      & 1,000 & 39.17\% & 49.05\% & $+9.88$\,pp \\
+\texttt{C}: Text Block-1 (B/32)       & 1,000 & 43.87\% & 52.88\% & $+9.01$\,pp \\
+\texttt{D}: Norm-FiLM (B/32)          & 1,000 & 47.18\% & 58.85\% & $+11.67$\,pp \\
+\texttt{E}: Spatial XAttn (B/32)      & 1,000 & \textbf{50.17\%} & 61.47\% & $+11.30$\,pp \\
+\texttt{E-3000}: Spatial XAttn (B/32) & 3,000 & 49.60\% & 63.16\% & $+13.56$\,pp \\
+\midrule
+\texttt{D-L336}: Global FiLM (L/14)   & 3,000 & ---     & 62.12\% & --- \\
+\texttt{E-L336}: MaskCLIP (L/14)      & 3,000 & ---     & \textbf{67.39\%} & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig4_scaling_and_pairs.pdf}
+\caption{(a) Data and backbone scaling on the exact same 4,504 held-out test questions, showing both the vocabulary-size crossover ($1\text{k} > 3\text{k}$ at 37k vs.\ $3\text{k} > 1\text{k}$ at 422k) and \texttt{E-L336}'s jump to 67.4\%. (b) Official \texttt{val2014} complementary-pair both-correct rate across all 95,114 pairs, rising $5.1\times$ from 8.1\% (\texttt{A}) to \textbf{41.0\%} (\texttt{E-L336}).}
+\label{fig:scaling}
+\end{figure*}
+
+\subsection{Complexity, Efficiency, and Literature Positioning}
+Table~\ref{tab:efficiency} reports deployment parameters, trainable parameters, analytical single-sample dense MACs (batch 1, 32 tokens, $224{\times}224$ for B/32 or $336{\times}336$ for L/14@336, counting conv1, all dense $QK^\top$/$AV$ attention matmuls, MLPs, cross-attention, and classifier), median end-to-end online GPU latency (CUDA-synchronized full \texttt{OnlineDeploymentModel}), peak training VRAM, training time, and cached-vs-online logit parity.
+
+\begin{table*}[!t]
+\centering
+\caption{Model Complexity, Online Deployment Latency (Batch=1, 32 Tokens, $224{\times}224$ B/32 or $336{\times}336$ L/14), Training Cost, and Parity}
+\label{tab:efficiency}
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Deploy Params} & \textbf{Trainable Params} & \textbf{MACs (G)} & \textbf{Latency (ms)} & \textbf{Peak VRAM (MiB)} & \textbf{Train (min)} & \textbf{Parity $\max|\Delta|$} \\
+\midrule
+\texttt{A}: Question-Only (B/32)        &  64,705,000 &  1,299,944 (2.0\%)  &   1.22 &  7.65 &   698 &  1.07 & 0.016 \\
+\texttt{B}: Frozen Fusion (B/32)        & 152,554,216 &  1,299,944 (0.9\%)  &   5.63 & 14.36 &   778 &  1.04 & 0.016 \\
+\texttt{C}: Text Block-1 (B/32)         & 152,554,216 &  4,452,328 (2.9\%)  &   5.63 & 15.99 &   706 & 17.74 & 0.031 \\
+\texttt{D}: Norm-FiLM (B/32)            & 157,150,184 & 12,463,848 (7.9\%)  &   5.64 & 17.90 &   862 & 17.66 & 0.021 \\
+\texttt{E}: Spatial XAttn 1k (B/32)     & 161,586,409 & 31,470,569 (19.5\%) &   5.84 & 20.77 & 2,138 & 45.64 & 0.031 \\
+\texttt{E-3000}: Spatial XAttn 3k (B/32)& 163,124,409 & 33,008,569 (20.2\%) &   5.84 & 20.55 & 2,167 & 48.32 & 0.031 \\
+\midrule
+\texttt{D-L336}: Global FiLM (L/14@336) & 578,859,705 & 27,299,768 (4.7\%)  & 195.83 & 31.06 & 1,252 & 35.76 & 0.125 \\
+\texttt{E-L336}: MaskCLIP (L/14@336)    & 590,307,259 & 38,747,322 (6.6\%)  & 196.59 & 33.54 & 3,074 & 71.80 & 0.188 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Two strong operating points emerge on a single 8\,GB GPU: (i) \textbf{Ultra-lightweight \texttt{E-3000}} achieves \textbf{63.48\%} at 5.84\,G MACs and 20.55\,ms ($\approx$49\,FPS), already matching Faster R-CNN Bottom-Up Top-Down attention (\texttt{UpDn}, $\approx$63.2\% on \texttt{val2014})~\cite{Anderson2018UpDn} without any object detector; and (ii) \textbf{Flagship \texttt{E-L336}} reaches \textbf{68.11\%} (+4.64\,pp over \texttt{E-3000}) while adding only +2.48\,ms over global \texttt{D-L336} (\textbf{33.54\,ms $\approx$ 30\,FPS}, only 6.6\% trainable parameters, \textbf{3.00\,GiB} peak training VRAM), decisively outperforming classical detector-based \texttt{UpDn} ($\approx$63.2\%) and \texttt{BAN} ($\approx$66.0\%)~\cite{Kim2018BAN} and closing most of the gap toward multi-GPU VLP models such as ViLT ($\approx$71.3\%)~\cite{Kim2021ViLT} without any external region detector or VLP pre-training.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig5_qualitative_cases.pdf}
+\caption{Qualitative predictions on unseen official \texttt{val2014} images (top) paired with live internal $12{\times}12$ MaskCLIP grounding attention maps from \texttt{E-L336} (bottom). \texttt{E-L336} locks accurately onto the tiny bottom-right yellow vase (Col.\ 3) and resolves \texttt{E-3000}'s giraffe over-counting error (\emph{3} $\rightarrow$ \emph{2}, Col.\ 4), while Col.\ 1 documents a transparent specular-reflection color error (\emph{blue} vs.\ \emph{black}).}
+\label{fig:qual}
+\end{figure*}
+
+\subsection{Causal Error Analysis, Qualitative Visualization, and Limitations}
+To diagnose why \texttt{E-3000} still misclassified small peripheral targets under dominant distractors, we conducted a \textbf{zero-pixel-overlap counterfactual intervention} on a real-world 4:3 scene containing a large saturated red palace wall (31.7\% area) and small dark-green trees/leaves along the bottom edge (8.2\% area), querying \emph{``what color is the tree''}:
+\begin{itemize}
+    \item On the original scene, \texttt{E-3000} predicted \emph{red} (94.6\%, $P(\text{green})=3.1\%$). Without modifying a single tree pixel (\texttt{overlap = 0 px}), recoloring only the red palace wall to \emph{blue} flipped \texttt{E-3000}'s answer to \emph{blue} (99.3\%), whereas masking the wall to neutral gray instantly recovered \emph{green} (91.1\%, $+88.0$\,pp).
+    \item Ablating internal streams of \texttt{E-3000} revealed the exact mechanism: its global \texttt{CLS} stream yielded $P(\text{green})=0.5\%$, overpowering its local cross-attention stream ($P(\text{green})=54.6\%$) down to $3.1\%$; moreover, fine-tuning ViT-B/32 vision blocks amplified dominant-object overconfidence even on \emph{``what color is the leaf''} (\texttt{E-3000}: \emph{red} 93.2\%, whereas frozen-vision \texttt{D} answered \emph{green} 54.7\%).
+    \item Replacing the backbone with our frozen \textbf{Register-Free MaskCLIP \texttt{E-L336}} completely resolved this failure in a single end-to-end 33.5\,ms pass (zero crops, zero heuristics): \emph{tree} $\rightarrow$ \textbf{green (94.1\%)}, \emph{leaf} $\rightarrow$ \textbf{green (93.6\%)}, \emph{leaves} $\rightarrow$ \textbf{green (97.7\%)}, \emph{building} $\rightarrow$ \textbf{red (98.3\%)}, \emph{lanterns} $\rightarrow$ \textbf{red (98.8\%)}, and \emph{sky} $\rightarrow$ \textbf{blue (99.6\%)}.
+\end{itemize}
+
+Fig.~\ref{fig:qual} further presents four unseen official \texttt{val2014} examples alongside \texttt{E-L336}'s live $12{\times}12$ MaskCLIP attention maps:
+\begin{itemize}
+    \item \textbf{Counting Failure Fixed (Col.\ 4, \emph{How many animals?}):} Whereas coarse $7{\times}7$ \texttt{E-3000} over-counted \emph{3} (0.75, score 0.0), \texttt{E-L336}'s $12{\times}12$ attention places two crisp peaks directly on both giraffes---ignoring the two human visitors---and accurately counts \emph{2} (0.87, score 1.0).
+    \item \textbf{Small-Object Precision (Col.\ 3, \emph{How many yellow vases?}):} \texttt{E-L336}'s attention locks bullseye onto the tiny bottom-right yellow vase (\emph{1}, confidence 0.97 vs.\ \texttt{E-3000}'s 0.85, while global \texttt{C} misses it completely with \emph{0}).
+    \item \textbf{Honest Remaining Failure (Col.\ 1, \emph{What color is the bike?}):} While \texttt{E-L336} nails Image 2 (\emph{white}, 0.90), on the chrome-heavy dark vintage motorcycle in Image 1 its attention focuses on bluish metallic specular reflections and predicts \emph{blue} (0.57) instead of \emph{black}, illustrating subtle specular-color ambiguity under frozen vision features.
+\end{itemize}
+
+Three structural limitations remain: (i) \textbf{Closed-set OOV ceiling}---even at $K=3000$, 4.09\,pp of the 96.39\% human oracle remains unreachable for rare proper nouns and scene-text OCR; (ii) \textbf{Unweighted Macro-F1 vs.\ VQA Accuracy}---adding 2,000 long-tail classes lowers unweighted Macro-F1 relative to $K=1000$ (\texttt{E} 38.50\% vs.\ \texttt{E-L336} 27.75\%) despite +5.70\,pp higher VQA Accuracy; and (iii) \textbf{Compute-accuracy trade-off}---\texttt{E-L336} raises MACs to 196.6\,G (still 33.5\,ms real-time on an RTX 4060, vs.\ 5.84\,G / 20.6\,ms for \texttt{E-3000}). All five key models (\texttt{A}, \texttt{C}, \texttt{D}, \texttt{E-3000}, and \texttt{E-L336}) are deployed in an interactive offline Gradio web application showcasing live predictions, complementary-pair diagnostics, and real-time $12{\times}12$ attention heatmaps.
+
+% ============================================================================
+\section{Conclusion}
+We presented a rigorous, memory-efficient closed-set VQA study spanning eight controlled models across OpenCLIP ViT-B/32 and ViT-L/14@336 on a single 8\,GB consumer GPU, evaluated on the complete official VQA v2 \texttt{val2014} benchmark (214,354 questions, 95,114 complementary pairs). On ViT-B/32, fixing multiplicative norm collapse and training dynamics (\texttt{D}: 59.69\%) and adding $7{\times}7$ spatial cross-attention with Top-3,000 vocabulary (\texttt{E-3000}: 63.48\%) delivered +9.51\,pp over reference baseline \texttt{C} (53.97\%) while uncovering a clean 37k-vs-422k vocabulary crossover. Guided by causal counterfactual analysis and the discovery of ViT-Large register collapse, our flagship \texttt{E-L336} architecture---combining direct $336{\times}336$ full-image resize, frozen ViT-L/14 vision with Register-Free MaskCLIP $12{\times}12$ patches, parameter-free open-vocabulary semantic grounding, 12-head cross-attention, and global-stream modality dropout---reaches \textbf{68.11\%} official \texttt{val2014} accuracy (\textbf{+14.15\,pp} over \texttt{C}, \textbf{+5.95\,pp} over same-backbone global \texttt{D-L336}, \textbf{75.00\%} on color queries, \textbf{56.95\%} on counting, \textbf{41.0\%} on complementary pairs) in just 3.00\,GiB peak training VRAM and 33.5\,ms online latency. Future work includes full $24{\times}24$ token-pruned cross-attention and lightweight generative decoding to recover the remaining 4.09\,pp open-vocabulary ceiling.
+
+\IEEEtriggeratref{7}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

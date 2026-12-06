@@ -1,0 +1,7 @@
+﻿variant,model,vocab,best_epoch,val_vqa_pct,test_vqa_pct,test_top1_pct,invocab_vqa_pct,invocab_macro_f1_pct,yes_no_pct,number_pct,other_pct,what_color_pct,how_many_pct,pairs_both_correct,pairs_total,pairs_pct
+A,A: Question-Only Baseline,1000,19,36.17,33.69,27.0,38.94,2.35,64.75,26.48,13.02,31.07,32.67,5,228,2.19
+B,B: Frozen Global Fusion,1000,20,41.45,39.17,31.42,45.21,7.7,66.22,31.12,21.64,36.41,38.73,36,228,15.79
+C,C: Global Fusion + Last Text Block,1000,20,45.69,43.87,34.81,50.17,14.87,65.67,31.45,31.34,38.25,38.56,42,228,18.42
+D,D: Improved Global Fusion + Recipe,1000,6,49.58,47.18,38.3,54.03,20.43,70.6,32.81,33.99,40.74,39.6,62,228,27.19
+E,E: Spatial Patch Cross-Attn + Dual-Tower,1000,16,51.62,50.17,41.67,57.39,22.51,72.87,32.73,38.33,48.69,38.5,65,228,28.51
+E_v3000,E-3000: Spatial Patch Cross-Attn (Top-3000),3000,18,51.72,49.6,40.41,54.21,16.28,71.27,35.79,37.53,48.07,42.92,70,228,30.7

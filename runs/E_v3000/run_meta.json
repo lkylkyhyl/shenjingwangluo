@@ -1,0 +1,32 @@
+{
+  "variant": "E_v3000",
+  "config": {
+    "name": "E-3000: Spatial Patch Cross-Attn (Top-3000)",
+    "short": "E-3k Spatial XAttn (3k)",
+    "arch": "spatial_xattn",
+    "vocab_size": 3000,
+    "epochs": 25,
+    "batch_size": 64,
+    "head_lr": 0.001,
+    "cross_lr": 0.0004,
+    "backbone_lr": 2e-05,
+    "weight_decay": 0.02,
+    "loss": "sum_bce",
+    "scheduler": "warmup_cosine",
+    "prior_bias_init": true,
+    "unfreeze_text_blocks": 2,
+    "unfreeze_vision_blocks": 2,
+    "use_vision": true,
+    "use_spatial": true
+  },
+  "train_questions": 36711,
+  "val_questions": 5024,
+  "trainable_params": 33008569,
+  "head_init_sha256": "9272021ab4ca52d0c5bfe722515f73c7c2721c1fdcc60874229de9a23ec25341",
+  "best_epoch": 18,
+  "best_val_vqa_accuracy": 51.72173566878981,
+  "total_train_seconds": 1209.86318270001,
+  "wall_seconds": 1234.1143458999977,
+  "peak_allocated_mib": 1659.21337890625,
+  "peak_reserved_mib": 1900.0
+}

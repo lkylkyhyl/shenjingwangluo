@@ -1,0 +1,31 @@
+{
+  "variant": "E",
+  "config": {
+    "name": "E: Spatial Patch Cross-Attn + Dual-Tower",
+    "short": "E  Spatial XAttn (1k)",
+    "arch": "spatial_xattn",
+    "vocab_size": 1000,
+    "epochs": 8,
+    "batch_size": 128,
+    "head_lr": 0.0012,
+    "cross_lr": 0.0005,
+    "backbone_lr": 2.5e-05,
+    "weight_decay": 0.02,
+    "loss": "sum_bce",
+    "scheduler": "warmup_cosine",
+    "prior_bias_init": true,
+    "unfreeze_text_blocks": 2,
+    "unfreeze_vision_blocks": 2,
+    "use_vision": true,
+    "use_spatial": true
+  },
+  "train_questions": 402559,
+  "dev_questions": 21462,
+  "trainable_params": 31470569,
+  "head_init_sha256": "b263ca3e31b6ca9da739bf43ac26266583b7304e434c49f904fdd39351e88670",
+  "best_epoch": 8,
+  "best_dev_vqa_accuracy": 62.76861429503308,
+  "total_train_seconds": 2738.1463713999983,
+  "peak_allocated_mib": 2138.11376953125,
+  "peak_reserved_mib": 2490.0
+}

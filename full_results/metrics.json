@@ -1,0 +1,492 @@
+{
+  "dataset": {
+    "preflight": {
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "torch": "2.10.0+cu128",
+      "cuda": "12.8",
+      "vision_split_max_abs_diff": 1.043081283569336e-07,
+      "text_split_max_abs_diff": 2.384185791015625e-07,
+      "preflight_infer_8_ms": 444.5766000135336,
+      "preflight_peak_mib": 686.66845703125
+    },
+    "chunk_images": 5000,
+    "splits": {
+      "train": {
+        "images": 78783,
+        "questions": 422295,
+        "vis_extract_sec": 180.12205570000515,
+        "txt_extract_sec": 122.76442170000519,
+        "txt_truncated": 0
+      },
+      "dev": {
+        "images": 4000,
+        "questions": 21462,
+        "vis_extract_sec": 17.55177819999517,
+        "txt_extract_sec": 6.178373000002466,
+        "txt_truncated": 0
+      },
+      "test": {
+        "images": 40504,
+        "questions": 214354,
+        "vis_extract_sec": 97.75485069998831,
+        "txt_extract_sec": 62.57393489999231,
+        "txt_truncated": 0
+      }
+    },
+    "vocabularies": {
+      "1000": {
+        "vocab_size": 1000,
+        "train": {
+          "questions": 422295,
+          "covered_questions": 402559,
+          "coverage_pct": 95.32648977610438,
+          "fixed_vocab_oracle_pct": 88.9556115985271,
+          "all_human_oracle_pct": 96.4904865082466,
+          "vocab_cost_pp": 7.534874909719505
+        },
+        "dev": {
+          "questions": 21462,
+          "covered_questions": 20454,
+          "coverage_pct": 95.30332681017613,
+          "fixed_vocab_oracle_pct": 89.0569378436306,
+          "all_human_oracle_pct": 96.5986394557823,
+          "vocab_cost_pp": 7.541701612151698
+        },
+        "test": {
+          "questions": 214354,
+          "covered_questions": 204056,
+          "coverage_pct": 95.19579760582961,
+          "fixed_vocab_oracle_pct": 88.62941675919274,
+          "all_human_oracle_pct": 96.3915298991388,
+          "vocab_cost_pp": 7.7621131399460666
+        }
+      },
+      "3000": {
+        "vocab_size": 3000,
+        "train": {
+          "questions": 422295,
+          "covered_questions": 413527,
+          "coverage_pct": 97.9237263050711,
+          "fixed_vocab_oracle_pct": 92.68840502492333,
+          "all_human_oracle_pct": 96.4904865082466,
+          "vocab_cost_pp": 3.8020814833232777
+        },
+        "dev": {
+          "questions": 21462,
+          "covered_questions": 21017,
+          "coverage_pct": 97.92656788742894,
+          "fixed_vocab_oracle_pct": 92.76908023483365,
+          "all_human_oracle_pct": 96.5986394557823,
+          "vocab_cost_pp": 3.829559220948653
+        },
+        "test": {
+          "questions": 214354,
+          "covered_questions": 209558,
+          "coverage_pct": 97.762579657949,
+          "fixed_vocab_oracle_pct": 92.29825428963304,
+          "all_human_oracle_pct": 96.3915298991388,
+          "vocab_cost_pp": 4.093275609505767
+        }
+      }
+    },
+    "official_val_pairs": 95114,
+    "small_test_slice_matched": 4504
+  },
+  "abc_head_init_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+  "variants": {
+    "A": {
+      "questions": 214354,
+      "vqa_accuracy": 40.08854511695606,
+      "small_slice_4504_vqa_accuracy": 40.01998223801066,
+      "top1_accuracy": 32.137025667820524,
+      "invocab_vqa_accuracy": 45.57005745765995,
+      "invocab_macro_f1": 10.347531883170161,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 66.22353832209681
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 29.739816592023885
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 22.925368332402844
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 36.83861853962687
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 34.38174344922076
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 19.58481587859562
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 13.70409729602078
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 7680,
+      "pairs_both_correct_pct": 8.074521100994597,
+      "best_epoch": 10,
+      "best_dev_vqa_accuracy": 40.057310595471066,
+      "online_parity_max_diff": 0.015625
+    },
+    "B": {
+      "questions": 214354,
+      "vqa_accuracy": 49.85010776565868,
+      "small_slice_4504_vqa_accuracy": 49.051953818827705,
+      "top1_accuracy": 41.04985211379307,
+      "invocab_vqa_accuracy": 56.45398007273666,
+      "invocab_macro_f1": 21.44928163320296,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 69.16526986255447
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 35.60211843321248
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 38.92258632273205
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 51.401919236202446
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 41.5160986470286
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 38.82325202554979
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 24.72428858188688
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 19848,
+      "pairs_both_correct_pct": 20.867590470382908,
+      "best_epoch": 10,
+      "best_dev_vqa_accuracy": 50.04379834125431,
+      "online_parity_max_diff": 0.015625
+    },
+    "C": {
+      "questions": 214354,
+      "vqa_accuracy": 53.96820213292031,
+      "small_slice_4504_vqa_accuracy": 52.879662522202494,
+      "top1_accuracy": 44.40458307286078,
+      "invocab_vqa_accuracy": 60.84755428350083,
+      "invocab_macro_f1": 29.538944671413176,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 70.84602873070858
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 37.95656501030781
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 45.3677646457669
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 52.914413756149834
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 43.644887823257406
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 44.24079392978094
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 33.51044987601842
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 20918,
+      "pairs_both_correct_pct": 21.99255630086002,
+      "best_epoch": 10,
+      "best_dev_vqa_accuracy": 53.68232224396608,
+      "online_parity_max_diff": 0.03125
+    },
+    "D": {
+      "questions": 214354,
+      "vqa_accuracy": 59.688272670442345,
+      "small_slice_4504_vqa_accuracy": 58.84547069271758,
+      "top1_accuracy": 50.5225001632813,
+      "invocab_vqa_accuracy": 67.2797456368762,
+      "invocab_macro_f1": 36.45465589737426,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 80.4247526104717
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 40.70057581573896
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 48.93933515646439
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 56.991572896877585
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 46.549494776502826
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 47.980666180820506
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 36.68201676703271
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 29859,
+      "pairs_both_correct_pct": 31.39285488992157,
+      "best_epoch": 7,
+      "best_dev_vqa_accuracy": 59.44599757711304,
+      "online_parity_max_diff": 0.021484375
+    },
+    "E": {
+      "questions": 214354,
+      "vqa_accuracy": 62.40620655551098,
+      "small_slice_4504_vqa_accuracy": 61.46758436944938,
+      "top1_accuracy": 53.04822863114288,
+      "invocab_vqa_accuracy": 70.35663560653339,
+      "invocab_macro_f1": 38.504689602498615,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 81.4629815870178
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 42.15397739390062
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 53.274065803045076
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 73.48774903794632
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 48.4774790203802
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 49.959060316371584
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 36.77293659227772
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 33358,
+      "pairs_both_correct_pct": 35.071598292575224,
+      "best_epoch": 8,
+      "best_dev_vqa_accuracy": 62.76861429503308,
+      "online_parity_max_diff": 0.03125
+    },
+    "E_v3000": {
+      "questions": 214354,
+      "vqa_accuracy": 63.47747184563852,
+      "small_slice_4504_vqa_accuracy": 63.16385435168739,
+      "top1_accuracy": 53.9994588391166,
+      "invocab_vqa_accuracy": 68.06157441126487,
+      "invocab_macro_f1": 21.888895121713343,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 81.51413565761537
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 42.88085590388853
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 55.21447023533531
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 73.93881825709971
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 49.16638122966261
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 52.01268915848588
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 38.60196008973905
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 33919,
+      "pairs_both_correct_pct": 35.66141682612444,
+      "best_epoch": 7,
+      "best_dev_vqa_accuracy": 63.24107725281893,
+      "online_parity_max_diff": 0.03125
+    }
+  },
+  "comparisons": {
+    "B_minus_A": {
+      "difference_pp": 9.761562648702613,
+      "ci95_low_pp": 9.556037054491346,
+      "ci95_high_pp": 9.960802137774529,
+      "trials": 4000
+    },
+    "C_minus_B": {
+      "difference_pp": 4.118094367261633,
+      "ci95_low_pp": 3.9742615230026352,
+      "ci95_high_pp": 4.2575299084807146,
+      "trials": 4000
+    },
+    "D_minus_C": {
+      "difference_pp": 5.720070537522043,
+      "ci95_low_pp": 5.537192682441925,
+      "ci95_high_pp": 5.897712193732543,
+      "trials": 4000
+    },
+    "E_minus_D": {
+      "difference_pp": 2.717933885068625,
+      "ci95_low_pp": 2.548083150008048,
+      "ci95_high_pp": 2.885120131901556,
+      "trials": 4000
+    },
+    "E_minus_C": {
+      "difference_pp": 8.438004422590668,
+      "ci95_low_pp": 8.247532045817636,
+      "ci95_high_pp": 8.630007022151473,
+      "trials": 4000
+    },
+    "E3000_minus_E": {
+      "difference_pp": 1.0712652901275461,
+      "ci95_low_pp": 0.9318686657057764,
+      "ci95_high_pp": 1.2140396750426123,
+      "trials": 4000
+    },
+    "E3000_minus_C": {
+      "difference_pp": 9.509269712718213,
+      "ci95_low_pp": 9.31482993611798,
+      "ci95_high_pp": 9.706027569013953,
+      "trials": 4000
+    }
+  },
+  "efficiency": [
+    {
+      "variant": "A",
+      "name": "A: Question-Only Baseline",
+      "vocab_size": 1000,
+      "deploy_params": 64705000,
+      "trainable_params": 1299944,
+      "macs_per_sample": 1222103040,
+      "latency_p50_ms": 7.65,
+      "peak_train_vram_mib": 698.1,
+      "train_minutes": 1.07,
+      "online_parity_diff": 0.01562
+    },
+    {
+      "variant": "B",
+      "name": "B: Frozen Global Fusion",
+      "vocab_size": 1000,
+      "deploy_params": 152554216,
+      "trainable_params": 1299944,
+      "macs_per_sample": 5630914560,
+      "latency_p50_ms": 14.36,
+      "peak_train_vram_mib": 778.5,
+      "train_minutes": 1.04,
+      "online_parity_diff": 0.01562
+    },
+    {
+      "variant": "C",
+      "name": "C: Global Fusion + Last Text Block",
+      "vocab_size": 1000,
+      "deploy_params": 152554216,
+      "trainable_params": 4452328,
+      "macs_per_sample": 5630914560,
+      "latency_p50_ms": 15.99,
+      "peak_train_vram_mib": 706.5,
+      "train_minutes": 17.74,
+      "online_parity_diff": 0.03125
+    },
+    {
+      "variant": "D",
+      "name": "D: Improved Global Fusion + Recipe",
+      "vocab_size": 1000,
+      "deploy_params": 157150184,
+      "trainable_params": 12463848,
+      "macs_per_sample": 5635495936,
+      "latency_p50_ms": 17.9,
+      "peak_train_vram_mib": 861.8,
+      "train_minutes": 17.66,
+      "online_parity_diff": 0.02148
+    },
+    {
+      "variant": "E",
+      "name": "E: Spatial Patch Cross-Attn + Dual-Tower",
+      "vocab_size": 1000,
+      "deploy_params": 161586409,
+      "trainable_params": 31470569,
+      "macs_per_sample": 5841141760,
+      "latency_p50_ms": 20.77,
+      "peak_train_vram_mib": 2138.1,
+      "train_minutes": 45.64,
+      "online_parity_diff": 0.03125
+    },
+    {
+      "variant": "E_v3000",
+      "name": "E-3000: Spatial Patch Cross-Attn (Top-3000)",
+      "vocab_size": 3000,
+      "deploy_params": 163124409,
+      "trainable_params": 33008569,
+      "macs_per_sample": 5842677760,
+      "latency_p50_ms": 20.55,
+      "peak_train_vram_mib": 2167.3,
+      "train_minutes": 48.32,
+      "online_parity_diff": 0.03125
+    }
+  ]
+}

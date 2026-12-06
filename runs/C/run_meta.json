@@ -1,0 +1,32 @@
+{
+  "variant": "C",
+  "config": {
+    "name": "C: Global Fusion + Last Text Block",
+    "short": "C  Tuned text-1",
+    "arch": "baseline_C",
+    "vocab_size": 1000,
+    "epochs": 20,
+    "batch_size": 64,
+    "head_lr": 0.0003,
+    "backbone_lr": 1e-05,
+    "cross_lr": 0.0,
+    "weight_decay": 0.01,
+    "loss": "mean_bce",
+    "scheduler": "constant",
+    "prior_bias_init": false,
+    "unfreeze_text_blocks": 1,
+    "unfreeze_vision_blocks": 0,
+    "use_vision": true,
+    "use_spatial": false
+  },
+  "train_questions": 35488,
+  "val_questions": 5024,
+  "trainable_params": 4452328,
+  "head_init_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+  "best_epoch": 20,
+  "best_val_vqa_accuracy": 45.694665605095544,
+  "total_train_seconds": 147.20332460001373,
+  "wall_seconds": 152.45997149999675,
+  "peak_allocated_mib": 222.99951171875,
+  "peak_reserved_mib": 266.0
+}

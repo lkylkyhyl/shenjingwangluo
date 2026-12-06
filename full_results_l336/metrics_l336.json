@@ -1,0 +1,112 @@
+{
+  "variants": {
+    "D_L336": {
+      "questions": 214354,
+      "vqa_accuracy": 62.168982151021204,
+      "small_slice_4504_vqa_accuracy": 62.12477797513322,
+      "top1_accuracy": 52.91760359032255,
+      "invocab_vqa_accuracy": 66.61189002184996,
+      "invocab_macro_f1": 23.4759299939212,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 81.56740045442695
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 43.93687353380252
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 52.23866614937688
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 54.560865117638464
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 50.24790203802021
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 52.9695202983667
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 39.24312197425906
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 32380,
+      "pairs_both_correct_pct": 34.04335849612045,
+      "best_epoch": 6,
+      "dev_vqa_accuracy": 62.00493896188612,
+      "online_parity_max_diff": 0.125,
+      "online_latency_ms": 31.06419999994614,
+      "macs_g": 195.827441664,
+      "deploy_params_m": 578.859705,
+      "trainable_params_m": 27.299768,
+      "peak_train_vram_gib": 1.2229790687561035
+    },
+    "E_L336": {
+      "questions": 214354,
+      "vqa_accuracy": 68.11494070556182,
+      "small_slice_4504_vqa_accuracy": 67.38676731793961,
+      "top1_accuracy": 58.666971458428584,
+      "invocab_vqa_accuracy": 72.97872663267783,
+      "invocab_macro_f1": 27.749318374076932,
+      "by_answer_type": {
+        "yes/no": {
+          "questions": 80541,
+          "vqa_accuracy": 85.29258390136701
+        },
+        "number": {
+          "questions": 28134,
+          "vqa_accuracy": 49.63496125684226
+        },
+        "other": {
+          "questions": 105679,
+          "vqa_accuracy": 59.94312966625347
+        }
+      },
+      "by_question_bucket": {
+        "what_color": {
+          "questions": 20529,
+          "vqa_accuracy": 75.0021920210434
+        },
+        "how_many": {
+          "questions": 23356,
+          "vqa_accuracy": 56.950248330193524
+        },
+        "object_attr": {
+          "questions": 46654,
+          "vqa_accuracy": 58.178291250482275
+        },
+        "where_who": {
+          "questions": 8469,
+          "vqa_accuracy": 42.5209587908844
+        }
+      },
+      "pairs_total": 95114,
+      "pairs_both_correct": 39019,
+      "pairs_both_correct_pct": 41.023403494753666,
+      "best_epoch": 7,
+      "dev_vqa_accuracy": 67.88649706457926,
+      "online_parity_max_diff": 0.1875,
+      "online_latency_ms": 33.542799999850104,
+      "macs_g": 196.587982848,
+      "deploy_params_m": 590.307259,
+      "trainable_params_m": 38.747322,
+      "peak_train_vram_gib": 3.0017528533935547
+    }
+  },
+  "bootstrap_E_L336_minus_D_L336": {
+    "difference_pp": 5.94595855454062,
+    "ci95_low_pp": 5.780914101875853,
+    "ci95_high_pp": 6.127088812535659,
+    "trials": 2000
+  }
+}

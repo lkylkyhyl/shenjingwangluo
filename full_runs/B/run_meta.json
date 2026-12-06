@@ -1,0 +1,31 @@
+{
+  "variant": "B",
+  "config": {
+    "name": "B: Frozen Global Fusion",
+    "short": "B  Frozen fusion",
+    "arch": "baseline_B",
+    "vocab_size": 1000,
+    "epochs": 10,
+    "batch_size": 128,
+    "head_lr": 0.0003,
+    "backbone_lr": 0.0,
+    "cross_lr": 0.0,
+    "weight_decay": 0.01,
+    "loss": "mean_bce",
+    "scheduler": "constant",
+    "prior_bias_init": false,
+    "unfreeze_text_blocks": 0,
+    "unfreeze_vision_blocks": 0,
+    "use_vision": true,
+    "use_spatial": false
+  },
+  "train_questions": 402559,
+  "dev_questions": 21462,
+  "trainable_params": 1299944,
+  "head_init_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+  "best_epoch": 10,
+  "best_dev_vqa_accuracy": 50.04379834125431,
+  "total_train_seconds": 62.683507599984296,
+  "peak_allocated_mib": 778.47216796875,
+  "peak_reserved_mib": 790.0
+}

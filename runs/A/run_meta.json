@@ -1,0 +1,32 @@
+{
+  "variant": "A",
+  "config": {
+    "name": "A: Question-Only Baseline",
+    "short": "A  Question only",
+    "arch": "baseline_A",
+    "vocab_size": 1000,
+    "epochs": 20,
+    "batch_size": 64,
+    "head_lr": 0.0003,
+    "backbone_lr": 0.0,
+    "cross_lr": 0.0,
+    "weight_decay": 0.01,
+    "loss": "mean_bce",
+    "scheduler": "constant",
+    "prior_bias_init": false,
+    "unfreeze_text_blocks": 0,
+    "unfreeze_vision_blocks": 0,
+    "use_vision": false,
+    "use_spatial": false
+  },
+  "train_questions": 35488,
+  "val_questions": 5024,
+  "trainable_params": 1299944,
+  "head_init_sha256": "30e9952640d8715eb8f2b0a99589da2f5606232feecd5ab3e06b85668f761c8b",
+  "best_epoch": 19,
+  "best_val_vqa_accuracy": 36.16839171974522,
+  "total_train_seconds": 56.5552511999922,
+  "wall_seconds": 57.66826800000126,
+  "peak_allocated_mib": 122.55615234375,
+  "peak_reserved_mib": 138.0
+}

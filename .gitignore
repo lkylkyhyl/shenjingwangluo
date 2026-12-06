@@ -1,0 +1,33 @@
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Large reproducible feature caches (2.15 GB local small cache & external D:/vqa_full_data)
+cache/
+
+# Exclude optimizer-state resume checkpoints (444 MB / 312 MB) and small-scale 37k .pt weights
+# (Full VQA v2 best.pt checkpoints in full_runs/ and full_runs_l336/ are tracked via Git LFS;
+#  all training logs history.json and run_meta.json across every run are tracked directly.)
+full_runs_l336/*/latest.pt
+runs/*/best.pt
+runs/*/latest.pt
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

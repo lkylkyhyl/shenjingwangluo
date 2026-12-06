@@ -1,0 +1,122 @@
+[
+  {
+    "section": "Same question · Image 1",
+    "question_id": 3817002,
+    "id_image": 3817,
+    "question": "Are the bananas ripe?",
+    "reference": "no",
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "yes",
+        "confidence": 0.745954,
+        "vqa_score": 0.0
+      },
+      "C": {
+        "answer": "no",
+        "confidence": 0.723212,
+        "vqa_score": 1.0
+      },
+      "D": {
+        "answer": "no",
+        "confidence": 0.913522,
+        "vqa_score": 1.0
+      },
+      "E": {
+        "answer": "no",
+        "confidence": 0.999432,
+        "vqa_score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Same question · Image 2",
+    "question_id": 397693004,
+    "id_image": 397693,
+    "question": "Are the bananas ripe?",
+    "reference": "yes",
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "yes",
+        "confidence": 0.745954,
+        "vqa_score": 1.0
+      },
+      "C": {
+        "answer": "yes",
+        "confidence": 0.697815,
+        "vqa_score": 1.0
+      },
+      "D": {
+        "answer": "no",
+        "confidence": 0.748536,
+        "vqa_score": 0.0
+      },
+      "E": {
+        "answer": "yes",
+        "confidence": 0.99977,
+        "vqa_score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Spatial gain (E vs C)",
+    "question_id": 262197005,
+    "id_image": 262197,
+    "question": "How many stories is the building on the left?",
+    "reference": "3",
+    "reference_votes": 5,
+    "predictions": {
+      "A": {
+        "answer": "yes",
+        "confidence": 0.291989,
+        "vqa_score": 0.0
+      },
+      "C": {
+        "answer": "2",
+        "confidence": 0.275617,
+        "vqa_score": 0.0
+      },
+      "D": {
+        "answer": "3",
+        "confidence": 0.653348,
+        "vqa_score": 1.0
+      },
+      "E": {
+        "answer": "3",
+        "confidence": 0.707203,
+        "vqa_score": 1.0
+      }
+    }
+  },
+  {
+    "section": "Failure case (Counting)",
+    "question_id": 262189000,
+    "id_image": 262189,
+    "question": "How many signs?",
+    "reference": "4",
+    "reference_votes": 10,
+    "predictions": {
+      "A": {
+        "answer": "1",
+        "confidence": 0.223038,
+        "vqa_score": 0.0
+      },
+      "C": {
+        "answer": "1",
+        "confidence": 0.218503,
+        "vqa_score": 0.0
+      },
+      "D": {
+        "answer": "3",
+        "confidence": 0.309337,
+        "vqa_score": 0.0
+      },
+      "E": {
+        "answer": "3",
+        "confidence": 0.653348,
+        "vqa_score": 0.0
+      }
+    }
+  }
+]
