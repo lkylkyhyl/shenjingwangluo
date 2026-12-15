@@ -1,16 +1,22 @@
 """Configuration for the full VQA v2 + MS COCO 2014 experiment suite."""
 
+import os
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
-FULL_DATA_DIR = Path("D:/vqa_full_data")
+_local_root = PROJECT_DIR / ".vqa-data-dir"
+_default = _local_root.read_text(encoding="utf-8-sig").strip() if _local_root.is_file() else PROJECT_DIR / "data"
+FULL_DATA_DIR = Path(os.environ.get("VQA_DATA_DIR", _default)).expanduser().resolve()
 FULL_DOWNLOADS_DIR = FULL_DATA_DIR / "downloads"
 FULL_CACHE_DIR = FULL_DATA_DIR / "cache"
-FULL_RUNS_DIR = PROJECT_DIR / "full_runs"
-FULL_RESULTS_DIR = PROJECT_DIR / "full_results"
+ASSETS_DIR = PROJECT_DIR / "demo_assets"
+# Point a fresh training run at its own directory to preserve published checkpoints.
+EXPERIMENT_DIR = Path(os.environ.get("VQA_EXPERIMENT_DIR", PROJECT_DIR)).expanduser().resolve()
+FULL_RUNS_DIR = EXPERIMENT_DIR / "full_runs"
+FULL_RESULTS_DIR = EXPERIMENT_DIR / "full_results"
+P1_RESULTS_DIR = Path(os.environ.get("VQA_P1_RESULTS_DIR", EXPERIMENT_DIR / "p1_results")).expanduser().resolve()
 
-# Previous small-sample test parquet for exact apples-to-apples small-vs-full slice comparison
-SMALL_TEST_PARQUET = Path("E:/神经网络与深度学习/大作业15/data/processed/test.parquet")
+SMALL_TEST_IDS = ASSETS_DIR / "small_test_question_ids.json"
 
 CLIP_MODEL_NAME = "ViT-B-32-quickgelu"
 CLIP_PRETRAINED = "openai"

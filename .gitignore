@@ -6,8 +6,20 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
-# Large reproducible feature caches (2.15 GB local small cache & external D:/vqa_full_data)
+# Large reproducible feature caches (2.15 GB local small cache and external visual features)
 cache/
+backbones/
+data/
+.vqa-data-dir
+tmp/
+*.partial
+p1_work/
+diagnostics/rebuilt_assets/
+full_results/predictions_*.json
+full_results_l336/predictions_*.json
+*.pt.tmp
+full_runs/*/latest.pt
+full_runs_l336/E_L336_no*/*.pt
 
 # Exclude optimizer-state resume checkpoints (444 MB / 312 MB) and small-scale 37k .pt weights
 # (Full VQA v2 best.pt checkpoints in full_runs/ and full_runs_l336/ are tracked via Git LFS;

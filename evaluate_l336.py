@@ -1,23 +1,14 @@
-"""
-Evaluate D_L336 and E_L336 (CLIP ViT-L/14@336 + Register-Free MaskCLIP 12x12 Spatial Cross-Attention)
-on the COMPLETE official VQA v2 val2014 split (214,354 questions, 40,504 images, 95,114 official pairs),
-compute exact 4,504-QA slice comparison, online parity, MACs, latency, paired bootstrap CIs, and
-run live verification on the user's real 4:3 palace photo (tree, leaf, building, lanterns, sky) & Kobe photo!
-"""
+"""Score D-L336 and E-L336 on public val2014 and export per-question answers."""
 
-import csv
 import json
-from pathlib import Path
 import time
 import zipfile
 
 import numpy as np
 import pandas as pd
-from PIL import Image
-from sklearn.metrics import f1_score
 import torch
 
-from evaluate_full import compute_fast_metrics, write_csv
+from evaluate_full import compute_fast_metrics, export_predictions, write_csv
 from l336_config import (
     BASE_CACHE_DIR,
     FULL_DOWNLOADS_DIR,
@@ -25,8 +16,6 @@ from l336_config import (
     L336_RESULTS_DIR,
     L336_RUNS_DIR,
     L336_VARIANT_ORDER,
-    MAX_TEXT_LEN,
-    PROJECT_DIR,
 )
 from l336_models import (
     OnlineDeploymentModelL336,
@@ -34,7 +23,6 @@ from l336_models import (
     VQATrainingModelL336,
     compute_exact_macs_l336,
     load_clip_l336_offline,
-    load_l336_tokenizer,
     measure_online_latency_l336_ms,
 )
 from prepare_l336_cache import decode_full_resize_336, pixels_from_uint8
@@ -143,7 +131,7 @@ def main():
         t0 = time.perf_counter()
         cfg = L336_EXPERIMENTS[v]
         run_dir = L336_RUNS_DIR / v
-        ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=False)
+        ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True)
         hist = json.loads((run_dir / "history.json").read_text(encoding="utf-8"))
 
         model = VQATrainingModelL336(cfg, clip_model=base_clip).to(device).eval()
@@ -213,46 +201,7 @@ def main():
             flush=True,
         )
 
-        # Save per-question scores for paired bootstrap later
-        np.save(L336_RESULTS_DIR / f"scores_tenths_{v}.npy", scores_tenths)
-
-        # Live end-to-end check on user's REAL 4:3 palace photo & Kobe photo!
-        if v == "E_L336":
-            print("\n=== LIVE END-TO-END E-L336 TEST ON USER'S REAL 4:3 PALACE PHOTO (ZERO CROPS / ZERO HACKS!) ===", flush=True)
-            tokenizer = load_l336_tokenizer()
-            scr = Path(r"C:\Users\sasus\.gemini\antigravity\brain\950961dd-d259-4970-aa74-e4d6f9031e87\scratch")
-            palace_path = scr / "clean_43_palace.png"
-            if palace_path.exists():
-                p_im = Image.open(palace_path).convert("RGB").resize((336, 336), Image.BICUBIC)
-                p_px = pixels_from_uint8(np.array(p_im, dtype=np.uint8)[None], device)
-                for q in [
-                    "what color is the tree",
-                    "what color is the leaf",
-                    "what color are the leaves",
-                    "what color is the building",
-                    "what color are the lanterns",
-                    "what color is the sky",
-                    "is it sunny",
-                ]:
-                    tk = tokenizer([q])[:, :MAX_TEXT_LEN].to(device, dtype=torch.long)
-                    with torch.inference_mode():
-                        lg = online(p_px, tk)[0].float()
-                    vals, idxs = lg.topk(4)
-                    top4 = [(vocab[int(i)], round(float(vv.sigmoid()) * 100, 1)) for vv, i in zip(vals, idxs)]
-                    print(f"  Palace | Q='{q:28s}' -> {top4}", flush=True)
-
-            kobe_ss_path = Path(r"C:\Users\sasus\.gemini\antigravity\brain\950961dd-d259-4970-aa74-e4d6f9031e87\.user_uploaded\media_1796129993435_c4e2e6fb.jpg")
-            if kobe_ss_path.exists():
-                k_im = Image.open(kobe_ss_path).convert("RGB").crop((140, 100, 340, 290)).resize((336, 336), Image.BICUBIC)
-                k_px = pixels_from_uint8(np.array(k_im, dtype=np.uint8)[None], device)
-                for q in ["what color is the man", "what color is his shirt", "is he smiling"]:
-                    tk = tokenizer([q])[:, :MAX_TEXT_LEN].to(device, dtype=torch.long)
-                    with torch.inference_mode():
-                        lg = online(k_px, tk)[0].float()
-                    vals, idxs = lg.topk(3)
-                    top3 = [(vocab[int(i)], round(float(vv.sigmoid()) * 100, 1)) for vv, i in zip(vals, idxs)]
-                    print(f"  Kobe   | Q='{q:28s}' -> {top3}", flush=True)
-
+        export_predictions(L336_RESULTS_DIR, v, df_test, preds, scores_tenths, vocab)
         del model, online, test_store
         torch.cuda.empty_cache()
 
@@ -264,7 +213,8 @@ def main():
         flush=True,
     )
 
-    out_json = {"variants": metrics_map, "bootstrap_E_L336_minus_D_L336": ci_e_vs_d}
+    meta = json.loads((BASE_CACHE_DIR / "cache_meta.json").read_text(encoding="utf-8"))
+    out_json = {"evaluation": meta.get("evaluation", "legacy_all_normalized"), "variants": metrics_map, "bootstrap_E_L336_minus_D_L336": ci_e_vs_d}
     (L336_RESULTS_DIR / "metrics_l336.json").write_text(json.dumps(out_json, indent=2), encoding="utf-8")
     write_csv(L336_RESULTS_DIR / "comparison_l336.csv", summary_rows)
     write_csv(L336_RESULTS_DIR / "efficiency_l336.csv", eff_rows)

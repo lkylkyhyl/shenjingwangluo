@@ -1,11 +1,4 @@
-r"""
-Stream-extract CLIP ViT-L/14@336 Register-Free MaskCLIP 12x12 + [CLS] visual cache
-directly from MS COCO 2014 zips (Full-Image 336x336 Resize, NO CenterCrop!) into
-resumable ~891 MB chunks (4,000 imgs/chunk, total ~27.5 GB on D:\vqa_full_data\cache_l336).
-
-Reuses exact deterministic train/dev/val2014 image IDs, img_slots, tokens, and Top-3000 targets
-from D:\vqa_full_data\cache for 100% apples-to-apples comparison against ViT-B/32 A..E-3000.
-"""
+"""Stream COCO archives to 4,000-image L336 cache chunks using the base split IDs."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -45,31 +38,25 @@ from l336_models import (
     load_l336_tokenizer,
 )
 from models import load_tokenizer as load_b32_tokenizer
-
-
-def read_zip_single_json(zip_path: Path):
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        member = next(n for n in zf.namelist() if n.endswith(".json") and not n.startswith("__MACOSX"))
-        with zf.open(member) as f:
-            return json.load(f)
+from vqa_io import iter_zip_array
+from full_config import DEV_IMAGES
 
 
 def get_exact_split_image_ids() -> dict[str, list[int]]:
-    """Recover exact image ID ordering matching D:/vqa_full_data/cache/img_slots_*.npy."""
+    """Recover exact image ID ordering matching the base cache image slots."""
     ids_path = L336_CACHE_DIR / "split_image_ids.json"
     if ids_path.exists():
         return json.loads(ids_path.read_text(encoding="utf-8"))
 
     t0 = time.perf_counter()
-    train_anns = read_zip_single_json(FULL_DOWNLOADS_DIR / "v2_Annotations_Train_mscoco.zip")["annotations"]
-    val_anns = read_zip_single_json(FULL_DOWNLOADS_DIR / "v2_Annotations_Val_mscoco.zip")["annotations"]
+    train_questions = iter_zip_array(FULL_DOWNLOADS_DIR / "v2_Questions_Train_mscoco.zip", "questions")
+    val_questions = iter_zip_array(FULL_DOWNLOADS_DIR / "v2_Questions_Val_mscoco.zip", "questions")
 
-    train_unique = sorted({int(a["image_id"]) for a in train_anns})
+    train_unique = sorted({int(a["image_id"]) for a in train_questions})
     perm_train = np.random.default_rng(SEED).permutation(train_unique).tolist()
-    dev_images = 4000
-    train_img_ids = perm_train[:-dev_images]
-    dev_img_ids = perm_train[-dev_images:]
-    test_img_ids = sorted({int(a["image_id"]) for a in val_anns})
+    train_img_ids = perm_train[:-DEV_IMAGES]
+    dev_img_ids = perm_train[-DEV_IMAGES:]
+    test_img_ids = sorted({int(a["image_id"]) for a in val_questions})
 
     # Verify exact slot counts match existing base cache!
     slots_tr = np.load(BASE_CACHE_DIR / "img_slots_train.npy")
@@ -135,26 +122,32 @@ def run_preflight(clip_l336, zip_path: Path, sample_img_ids: list[int], device: 
     tokens_32 = t_l.to(device, dtype=torch.long)
     eos_idx = tokens_32.argmax(dim=-1)
 
-    # 3. Build VQATrainingModelL336 + OnlineDeploymentModelL336 and verify EXACT forward parity!
+    # 3. Build VQATrainingModelL336 + OnlineDeploymentModelL336 and compare the two forward paths.
     cfg_e = L336_EXPERIMENTS["E_L336"]
     train_model = VQATrainingModelL336(cfg_e, clip_l336).to(device).eval()
-    text_prefix = TextPrefixFrozenL336(clip_l336).to(device).eval()
+    text_prefix = TextPrefixFrozenL336(clip_l336).to(device, dtype=torch.bfloat16).eval()
     online_model = OnlineDeploymentModelL336(clip_l336, train_model).to(device).eval()
 
     with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.float16):
-        v_cached = extract_l336_visual_tokens(clip_l336, pixels).half()  # Simulated fp16 cache!
+        v_cached = extract_l336_visual_tokens(clip_l336, pixels).half()
+    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
         t_h10, q_clip = text_prefix(tokens_32, eos_idx)
-        logits_cached = train_model(v_cached, t_h10, q_clip, eos_idx).float()
-        logits_online, attn_maps = online_model(pixels, tokens_32, return_attn_map=True)
+        logits_cached = train_model(v_cached.bfloat16(), t_h10, q_clip, eos_idx).float()
+    with torch.no_grad():
+        logits_online = online_model(pixels, tokens_32)
+        _, attn_maps = online_model(pixels, tokens_32, return_attn_map=True)
         logits_online = logits_online.float()
 
     max_diff = float((logits_cached - logits_online).abs().max().item())
+    if not torch.isfinite(logits_cached).all() or not torch.isfinite(logits_online).all():
+        raise FloatingPointError("Non-finite logits in L336 preflight")
+    torch.testing.assert_close(logits_online, logits_cached, rtol=0.01, atol=5e-3)
     assert attn_maps["combined_map"].shape == (8, 12, 12)
 
     # 4. Benchmark live frozen TextPrefixFrozenL336 at batch=128 (verifying 0 GB text cache speed!)
     tb128 = tokens_32.repeat(16, 1)
     eb128 = eos_idx.repeat(16)
-    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.float16):
+    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
         for _ in range(3):
             _ = text_prefix(tb128, eb128)
         torch.cuda.synchronize(device)
@@ -168,8 +161,8 @@ def run_preflight(clip_l336, zip_path: Path, sample_img_ids: list[int], device: 
     # 5. Verify backward gradient flow & peak VRAM of E_L336 at batch=128
     train_model.train()
     torch.cuda.reset_peak_memory_stats(device)
-    v128 = v_cached.repeat(16, 1, 1)  # [128, 145, 768] fp16
-    with torch.amp.autocast("cuda", dtype=torch.float16):
+    v128 = v_cached.bfloat16().repeat(16, 1, 1)  # [128, 145, 768] bf16
+    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
         t_h10_b, q_clip_b = text_prefix(tb128, eb128)
         out = train_model(v128, t_h10_b, q_clip_b, eb128)
         loss = F.binary_cross_entropy_with_logits(out, torch.zeros_like(out), reduction="sum") / 128.0
@@ -184,7 +177,7 @@ def run_preflight(clip_l336, zip_path: Path, sample_img_ids: list[int], device: 
     t1 = time.perf_counter()
     for _ in range(10):
         opt.zero_grad(set_to_none=True)
-        with torch.amp.autocast("cuda", dtype=torch.float16):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             th, qc = text_prefix(tb128, eb128)
             o = train_model(v128, th, qc, eb128)
             l = F.binary_cross_entropy_with_logits(o, torch.zeros_like(o), reduction="sum") / 128.0
@@ -194,6 +187,7 @@ def run_preflight(clip_l336, zip_path: Path, sample_img_ids: list[int], device: 
     step_ms = (time.perf_counter() - t1) / 10 * 1000.0
     est_train_epoch_s = step_ms * (422295 / 128) / 1000.0
 
+    assert n_grad == n_req, f"Some trainable parameters got zero/None grad: {n_grad}/{n_req}"
     print(
         f"[Preflight OK] Tokenizer exact=True | Cached-vs-Online max_diff={max_diff:.2e} | "
         f"Grad params={n_grad}/{n_req} | bs=128 peak VRAM={peak_mib:.0f} MiB | "
@@ -201,9 +195,6 @@ def run_preflight(clip_l336, zip_path: Path, sample_img_ids: list[int], device: 
         f"Full E_L336 step={step_ms:.1f}ms (~{est_train_epoch_s:.0f}s/ep, 8ep ~{est_train_epoch_s*8/60:.1f}min)",
         flush=True,
     )
-    assert max_diff < 5e-3, f"Parity diff too large: {max_diff}"
-    assert n_grad == n_req, f"Some trainable parameters got zero/None grad: {n_grad}/{n_req}"
-
     del train_model, text_prefix, online_model, opt, v128
     torch.cuda.empty_cache()
     return {
@@ -344,7 +335,7 @@ def main():
     meta = {
         "backbone": "ViT-L-14-336-quickgelu (openai)",
         "preprocessing": "direct_full_resize_336_no_crop",
-        "representation": "Token 0 = Layer-24 CLS (768-d) + Tokens 1..144 = 12x12 Register-Free MaskCLIP V-proj (768-d)",
+        "representation": "Token 0 = Layer-24 CLS (768-d) + Tokens 1..144 = 12x12 MaskCLIP V-proj (768-d)",
         "chunk_images": CHUNK_IMAGES_L336,
         "preflight": preflight_info,
         "extract_sec": times,

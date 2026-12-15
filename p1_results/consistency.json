@@ -1,0 +1,16 @@
+{
+  "predictions_sha256": {
+    "val2014/blend": "dc8a73d1b6f002a7e7dfa0834659295e38b0fc5de99bbc2909b956d5b8e2df72",
+    "pilot/blend": "072d9dd4d74e322620e610f31a257cd43a39bc47ac946269869b3dfdd5211f3d",
+    "pilot/ablation": "7d6b3db2ecf0c0914f0c6abf3186cff2d20e4517c4d06436fda0940a5509c674"
+  },
+  "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+  "changed_answers": 22066,
+  "improved": 7275,
+  "regressed": 6191,
+  "changed_equal_score": 8600,
+  "annotations": {
+    "checked_model_answers": 739110,
+    "all_votes_oov": 4808
+  }
+}

@@ -226,7 +226,7 @@ def main():
 
         v_info = {"vocab_size": vocab_size}
         for split_name, df in (("train", df_train), ("val", df_val), ("test", df_test)):
-            sparse, oracle_any = prepare_soft_targets(df["answers"], vocab)
+            sparse, oracle_any = prepare_soft_targets(df["answers"], vocab, training=split_name == "train")
             covered = sum(1 for entries in sparse if entries)
             fixed_oracle = np.mean([max((t for _, t in entries), default=0) for entries in sparse]) * 10.0
             any_oracle = float(oracle_any.mean()) * 10.0

@@ -1,5 +1,5 @@
 """Generate publication-grade vector PDF + PNG figures for the upgraded 8-model IEEE Conference report
-(ViT-B/32 A..E-3000 + CLIP ViT-L/14@336 Register-Free MaskCLIP D-L336 & E-L336)."""
+(ViT-B/32 A..E-3000 + CLIP ViT-L/14@336 MaskCLIP D-L336 & E-L336)."""
 
 import io
 import json
@@ -93,90 +93,34 @@ def draw_arrow(ax, x1, y1, x2, y2, color="#334155", lw=1.2, rad=0.0):
 
 
 def make_fig1_architecture():
-    fig, ax = plt.subplots(figsize=(12.2, 5.25))
-    ax.set_xlim(0, 1.0)
-    ax.set_ylim(0, 1.0)
+    fig, ax = plt.subplots(figsize=(10.2, 4.0))
+    ax.set(xlim=(0, 1), ylim=(0, 1))
     ax.axis("off")
+    blue = ("#edf4fb", "#29628a")
+    green = ("#e7f6f1", "#167866")
+    orange = ("#fcf1e5", "#bd642b")
 
-    # Three crisp group panels
-    ax.add_patch(FancyBboxPatch((0.010, 0.245), 0.340, 0.73, boxstyle="round,pad=0.006,rounding_size=0.014",
-                                facecolor="#f8fafc", edgecolor="#cbd5e1", linestyle="--", lw=1.0, zorder=1))
-    ax.text(0.180, 0.948, "CLIP ViT-L/14@336 Dual Encoders (E-L336)", ha="center", va="center", fontsize=8.2, weight="bold", color="#0f3d3e")
-
-    ax.add_patch(FancyBboxPatch((0.372, 0.245), 0.312, 0.73, boxstyle="round,pad=0.006,rounding_size=0.014",
-                                facecolor="#f0fdf4", edgecolor="#86efac", linestyle="--", lw=1.0, zorder=1))
-    ax.text(0.528, 0.948, "Dual-Path MaskCLIP 12×12 Spatial Interaction", ha="center", va="center", fontsize=8.2, weight="bold", color="#065f46")
-
-    ax.add_patch(FancyBboxPatch((0.706, 0.245), 0.284, 0.73, boxstyle="round,pad=0.006,rounding_size=0.014",
-                                facecolor="#fdf4f5", edgecolor="#eab8be", linestyle="--", lw=1.0, zorder=1))
-    ax.text(0.848, 0.948, "Anti-Shortcut 7-Stream Fusion Head", ha="center", va="center", fontsize=8.2, weight="bold", color="#9b2c2c")
-
-    # Vision stream (top-left)
-    draw_box(ax, 0.020, 0.705, 0.132, 0.165, "Full-Resize Image", "RGB 336×336 (No Crop)\n24-Blk ViT-L (Frozen)", fc="#edf2f7", ec="#64748b", title_fs=7.9, sub_fs=6.5)
-    draw_box(ax, 0.188, 0.705, 0.148, 0.165, "Register-Free Output", "L24 CLS v_global [768]\nMaskCLIP V-Proj [144,768]", fc="#d1fae5", ec="#059669", title_fs=7.9, sub_fs=6.4)
-    draw_arrow(ax, 0.160, 0.788, 0.180, 0.788)
-
-    # Text stream (bottom-left)
-    draw_box(ax, 0.020, 0.300, 0.132, 0.165, "Question Input", "≤32 BPE Tokens\nBlocks 0–9 (Frozen)", fc="#edf2f7", ec="#64748b", title_fs=7.9, sub_fs=6.5)
-    draw_box(ax, 0.188, 0.300, 0.148, 0.165, "Dual Text Suffix", "Frozen Anchor q_clip [768]\nTuned Blk 10–11 → [32,768]", fc="#dbeafe", ec="#2563eb", title_fs=7.9, sub_fs=6.4)
-    draw_arrow(ax, 0.160, 0.382, 0.180, 0.382)
-
-    # Cache efficiency note
-    ax.text(0.180, 0.578, "Chunked FP16 Cache (891 MB/chunk, 27.5 GB)\nOnline Text Prefix (0 GB) · Peak Train 3.00 GiB", ha="center", va="center", fontsize=6.5,
-            color="#475569", bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#cbd5e1", lw=0.8), zorder=4)
-
-    # Middle: Open-Vocab Grounding (top) + 2-Layer Cross-Attn (middle) + Masked/Spatial Pools (bottom)
-    draw_box(ax, 0.392, 0.720, 0.272, 0.145, "Open-Vocab Semantic Grounding", "softmax(τ·V_mc·q_clip) → v_ground [768]\nLearnable τ → 60.0 (Immune to Collapse)", fc="#dcfce7", ec="#15803d", title_fs=7.8, sub_fs=6.5)
-    draw_box(ax, 0.392, 0.505, 0.272, 0.155, "2-Layer 12-Head Cross-Attention", "Q = Tuned Text [32,768]  KV = 144 MaskCLIP\n+ 2D Pos Emb + FFN (No CLS Leakage)", fc="#ffedd5", ec="#d97706", title_fs=7.8, sub_fs=6.5)
-    draw_box(ax, 0.392, 0.285, 0.272, 0.155, "Masked Text & Q-Guided Pools", "Valid-Token Pool → f_cross [768]\nQ-Guided 12-Head Attn → v_att [768]", fc="#fef3c7", ec="#d97706", title_fs=7.8, sub_fs=6.5)
-
-    # Clean non-crossing arrows from encoders to middle interaction
-    draw_arrow(ax, 0.344, 0.790, 0.384, 0.790, color="#059669")
-    draw_arrow(ax, 0.344, 0.745, 0.384, 0.585, color="#059669", rad=0.08)
-    draw_arrow(ax, 0.344, 0.425, 0.384, 0.760, color="#2563eb", rad=-0.12)
-    draw_arrow(ax, 0.344, 0.380, 0.384, 0.550, color="#2563eb", rad=-0.06)
-    draw_arrow(ax, 0.344, 0.340, 0.384, 0.340, color="#2563eb")
-    draw_arrow(ax, 0.528, 0.498, 0.528, 0.448, color="#b45309")
-
-    # Global CLS skip arrow cleanly above top boxes
-    draw_arrow(ax, 0.262, 0.880, 0.848, 0.880, color="#0f766e", rad=-0.042)
-    ax.text(0.555, 0.903, "Global CLS v_global [768] & q_global [768] (Global-Stream Modality Dropout p = 0.25)", ha="center", va="center", fontsize=6.7, color="#0f766e",
-            bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.88), zorder=5)
-
-    # Right: Fusion & classifier
-    draw_box(ax, 0.722, 0.680, 0.252, 0.185, "7-Stream LayerNorm Concat", "[v_cls, q, v_cls⊙q (Drop 0.25),\n v_att, f_cross, v_ground, v_ground⊙q]\n→ 5,376-d", fc="#fee2e2", ec="#dc2626", title_fs=7.8, sub_fs=6.4)
-    draw_box(ax, 0.722, 0.472, 0.252, 0.148, "Gated Residual MLP", "Linear(5376→1024) + Sigmoid Gate\n+ ResBlock(1024) + Drop(0.35)", fc="#fce7f3", ec="#be185d", title_fs=7.8, sub_fs=6.5)
-    draw_box(ax, 0.722, 0.285, 0.252, 0.135, "Prior-Bias Classifier", "Linear(1024 → 3,000)\nSum Soft-BCE + Sigmoid Conf.", fc="#ede9fe", ec="#7c3aed", title_fs=7.8, sub_fs=6.5)
-
-    draw_arrow(ax, 0.672, 0.785, 0.714, 0.785, color="#15803d")
-    draw_arrow(ax, 0.672, 0.365, 0.714, 0.735, color="#b45309", rad=-0.10)
-    draw_arrow(ax, 0.848, 0.672, 0.848, 0.628, color="#9b2c2c")
-    draw_arrow(ax, 0.848, 0.464, 0.848, 0.428, color="#7c3aed")
-
-    # Bottom 8-model progression ladder (fits cleanly inside [0.012, 0.988])
-    ax.text(0.012, 0.198, "Controlled 8-Model Progression on Complete Official VQA v2 val2014 (214,354 Questions): ViT-B/32 (A–E-3k) → ViT-L/14@336 (D-L336, E-L336)",
-            ha="left", va="center", fontsize=8.0, weight="bold", color="#1e293b")
-    ladder = [
-        ("A: Q-Only", "40.09%", COLORS["A"]),
-        ("B: Frozen", "49.85%", COLORS["B"]),
-        ("C: Text-1", "53.97%", COLORS["C"]),
-        ("D: FiLM", "59.69%", COLORS["D"]),
-        ("E: XAttn 1k", "62.41%", COLORS["E"]),
-        ("E-3000", "63.48%", COLORS["E_v3000"]),
-        ("D-L336", "62.17%", COLORS["D_L336"]),
-        ("E-L336 ★", "68.11%", COLORS["E_L336"]),
-    ]
-    bw = 0.100
-    gap = 0.023
-    x0 = 0.018
-    for idx, (lbl, acc, col) in enumerate(ladder):
-        bx = x0 + idx * (bw + gap)
-        fc_box = "#ecfdf5" if lbl.startswith("E-L336") else "white"
-        draw_box(ax, bx, 0.030, bw, 0.122, lbl, f"val: {acc}", fc=fc_box, ec=col, lw=1.8 if idx == 7 else 1.4,
-                 title_fs=7.3, sub_fs=6.8, title_color=col, pad=0.004)
-        if idx < len(ladder) - 1:
-            draw_arrow(ax, bx + bw + 0.005, 0.091, bx + bw + gap - 0.005, 0.091, color="#475569", lw=1.05)
-
+    def node(x, y, w, title, body, colors, height=0.18):
+        draw_box(ax, x, y, w, height, title, body, fc=colors[0], ec=colors[1],
+                 title_fs=10.0, sub_fs=8.5, pad=0.005)
+    for x, h in [(0.012, "1   CLIP encoders"), (0.298, "2   Spatial features"), (0.645, "3   Answer classifier")]:
+        ax.text(x, 0.96, h, weight="bold", fontsize=10.5, color="#183650", va="center")
+    node(0.012, 0.63, 0.224, "Full image   336 × 336", "Frozen ViT-L/14", blue)
+    node(0.012, 0.17, 0.224, "English question", "32 tokens, 10 frozen blocks", blue)
+    node(0.298, 0.70, 0.276, "Value projection", "24 × 24 patches pooled to 12 × 12", green)
+    node(0.298, 0.40, 0.276, "Semantic grounding", "Frozen text anchor, learned scale", green)
+    node(0.298, 0.10, 0.276, "Cross-attention", "Tuned text suffix, 2 attention layers", orange)
+    node(0.645, 0.61, 0.34, "Global image and question", "Drop image and product together (p = 0.25)", blue)
+    node(0.645, 0.33, 0.34, "Seven normalized feature streams", "Gated residual MLP, 1,024 hidden units", orange)
+    node(0.645, 0.05, 0.34, "3,000 answer scores", "Choose the highest logit", orange)
+    for x1,y1,x2,y2 in [(.242,.72,.292,.79),(.242,.26,.292,.49),(.242,.26,.292,.19),
+                         (.435,.69,.435,.59),(.58,.49,.639,.46),(.58,.19,.639,.38),
+                         (.815,.602,.815,.519),(.815,.323,.815,.238)]:
+        draw_arrow(ax,x1,y1,x2,y2)
+    ax.plot([.585,.61,.61],[.79,.79,.22], lw=1.1, c="#167866")
+    draw_arrow(ax,.61,.22,.58,.22,color="#167866")
+    draw_arrow(ax,.61,.72,.64,.72,color="#167866")
+    ax.text(.012,.046, "Blue  frozen inputs and global features", fontsize=8.0, color="#29628a")
     save_both(fig, "fig1_architecture")
 
 
@@ -195,9 +139,9 @@ def make_fig2_training_curves():
         lw = 2.4 if v == "E_L336" else 1.75
         mk = "s" if v in L336_VARIANT_ORDER else "o"
         axes[0].plot(eps, accs, marker=mk, markersize=4.0, linewidth=lw, linestyle=ls, color=COLORS[v], label=SHORT_LABELS[v])
-    axes[0].set_title("(a) Image-Disjoint Dev Official VQA Accuracy (21,462 QA)", weight="bold")
+    axes[0].set_title("(a) Image-Disjoint Dev VQA Accuracy (21,462 QA)", weight="bold")
     axes[0].set_xlabel("Epoch")
-    axes[0].set_ylabel("Official VQA Accuracy (%)")
+    axes[0].set_ylabel("VQA Accuracy (%)")
     axes[0].set_xticks(range(1, 11))
     axes[0].set_ylim(25, 70.5)
     axes[0].legend(loc="lower right", ncol=2, frameon=True, framealpha=0.95, edgecolor="#e2e8f0", fontsize=7.0)
@@ -239,7 +183,7 @@ def make_fig3_answer_and_qtypes(all_metrics: dict):
         axes[0].bar_label(bars, fmt="%.1f", padding=1.8, fontsize=5.8, rotation=90)
     axes[0].set_title("(a) Full val2014 Accuracy by Answer Type (214,354 QA)", weight="bold")
     axes[0].set_xticks(x, glabels)
-    axes[0].set_ylabel("Official VQA Accuracy (%)")
+    axes[0].set_ylabel("VQA Accuracy (%)")
     axes[0].set_ylim(0, 98)
     style_ax(axes[0])
 
@@ -252,9 +196,9 @@ def make_fig3_answer_and_qtypes(all_metrics: dict):
         vals = [m["by_question_bucket"][b]["vqa_accuracy"] for b in buckets]
         bars = axes[1].bar(x2 + off, vals, w * 0.90, color=COLORS[v], label=SHORT_LABELS[v])
         axes[1].bar_label(bars, fmt="%.1f", padding=1.8, fontsize=5.8, rotation=90)
-    axes[1].set_title("(b) Fine-Grained Question Types (E-L336: 75.0% Color, 57.0% Count)", weight="bold")
+    axes[1].set_title("(b) Accuracy by question prefix", weight="bold")
     axes[1].set_xticks(x2, blabels)
-    axes[1].set_ylabel("Official VQA Accuracy (%)")
+    axes[1].set_ylabel("VQA Accuracy (%)")
     axes[1].set_ylim(0, 88)
     style_ax(axes[1])
 
@@ -279,16 +223,9 @@ def make_fig4_scaling_and_pairs(all_metrics: dict, small_metrics: dict):
     axes[0].bar_label(b1, fmt="%.1f", padding=2, fontsize=6.7)
     axes[0].bar_label(b2, fmt="%.1f", padding=2, fontsize=6.7)
     axes[0].bar_label(b3, fmt="%.1f", padding=2, fontsize=7.4, weight="bold")
-    axes[0].annotate(
-        "Vocab crossover:\n1k>3k @ 37k\n3k>1k @ 422k",
-        xy=(5 + w / 2, full_slice[5] + 4.8), xytext=(3.05, 69.2),
-        fontsize=6.8, weight="bold", color="#7c2d12",
-        bbox=dict(boxstyle="round,pad=0.22", fc="#fff7ed", ec="#ea580c", lw=0.8),
-        arrowprops=dict(arrowstyle="->", color="#ea580c", lw=1.0),
-    )
     axes[0].set_title("(a) Data & Backbone Scaling on Identical 4,504 Questions", weight="bold")
     axes[0].set_xticks(x, ["A", "B", "C", "D", "E(1k)", "E-3k", "D-L336", "E-L336"], fontsize=7.6)
-    axes[0].set_ylabel("Official VQA Accuracy (%)")
+    axes[0].set_ylabel("VQA Accuracy (%)")
     axes[0].set_ylim(0, 80)
     axes[0].legend(loc="upper left", frameon=False, fontsize=7.3)
     style_ax(axes[0])
@@ -333,38 +270,68 @@ def make_fig5_qualitative():
     fig.subplots_adjust(left=0.02, right=0.98, bottom=0.285, top=0.935, wspace=0.09, hspace=0.14)
 
     titles = [
-        "Complementary Pair · Image 1",
-        "Complementary Pair · Image 2",
-        "Small Object (E-3k & E-L336)",
-        "Counting Fixed (E-3k 3 → E-L336 2)",
+        "Bike color, image 1",
+        "Bike color, image 2",
+        "Yellow vases",
+        "Animal count",
     ]
     show_v = ["A", "C", "E_v3000", "E_L336"]
 
-    with zipfile.ZipFile(FULL_DOWNLOADS_DIR / "val2014.zip", "r") as zf:
-        for col, (c, attn_12, ttl) in enumerate(zip(cases, attns, titles)):
-            raw = zf.read(f"val2014/COCO_val2014_{int(c['image_id']):012d}.jpg")
-            with Image.open(io.BytesIO(raw)) as im:
-                rgb = im.convert("RGB")
-                axes[0, col].imshow(rgb)
-                axes[0, col].set_title(ttl, loc="left", fontsize=8.8, weight="bold", color="#1e3a5f", pad=4)
-                axes[0, col].axis("off")
-
-                ov = blend_attn_overlay(rgb, attn_12)
-                axes[1, col].imshow(ov)
-                axes[1, col].set_title("E-L336 12×12 MaskCLIP Attention", loc="left", fontsize=8.0, color="#065f46", pad=3)
-                axes[1, col].axis("off")
-
-            x0 = axes[1, col].get_position().x0
-            fig.text(x0, 0.245, fill(c["question"], 33), ha="left", va="top", fontsize=8.2, weight="bold")
-            fig.text(x0, 0.188, f"GT: {c['reference']} ({c['reference_votes']}/10)", ha="left", va="top", fontsize=7.8, color="#111827")
-            for r_i, v in enumerate(show_v):
-                pr = c["predictions"][v]
-                lbl = "E-3k" if v == "E_v3000" else ("E-L336" if v == "E_L336" else v)
-                txt = f"{lbl}: {pr['answer']} ({pr['confidence']:.2f}) · VQA {pr['vqa_score']:.1f}"
-                fig.text(x0, 0.155 - 0.031 * r_i, txt, ha="left", va="top", fontsize=7.6, color=COLORS[v],
-                         weight="bold" if v == "E_L336" else "normal")
-
+    for col, (c, attn_12, ttl) in enumerate(zip(cases, attns, titles)):
+        local = PROJECT_DIR / "demo_samples" / f"val2014_{int(c['image_id']):012d}.jpg"
+        if local.is_file():
+            raw = local.read_bytes()
+        else:
+            with zipfile.ZipFile(FULL_DOWNLOADS_DIR / "val2014.zip") as zf:
+                raw = zf.read(f"val2014/COCO_val2014_{int(c['image_id']):012d}.jpg")
+        with Image.open(io.BytesIO(raw)) as im:
+            rgb = im.convert("RGB")
+            axes[0, col].imshow(rgb)
+            axes[0, col].set_title(ttl, loc="left", fontsize=8.8, weight="bold", color="#1e3a5f", pad=4)
+            axes[0, col].axis("off")
+            ov = blend_attn_overlay(rgb, attn_12)
+            axes[1, col].imshow(ov)
+            axes[1, col].set_title("E-L336 12×12 MaskCLIP Attention", loc="left", fontsize=8.0, color="#065f46", pad=3)
+            axes[1, col].axis("off")
+        x0 = axes[1, col].get_position().x0
+        fig.text(x0, 0.245, fill(c["question"], 33), ha="left", va="top", fontsize=8.2, weight="bold")
+        fig.text(x0, 0.188, f"GT: {c['reference']} ({c['reference_votes']}/10)", ha="left", va="top", fontsize=7.8, color="#111827")
+        for r_i, v in enumerate(show_v):
+            pr = c["predictions"][v]
+            lbl = "E-3k" if v == "E_v3000" else ("E-L336" if v == "E_L336" else v)
+            txt = f"{lbl}: {pr['answer']} ({pr['confidence']:.2f}) · VQA {pr['vqa_score']:.1f}"
+            fig.text(x0, 0.155 - 0.031 * r_i, txt, ha="left", va="top", fontsize=7.6, color=COLORS[v],
+                     weight="bold" if v == "E_L336" else "normal")
     save_both(fig, "fig5_qualitative_cases")
+
+
+def make_fig6_ablation():
+    folder = PROJECT_DIR / "p1_results" / "pilot"
+    fig, axes = plt.subplots(1, 2, figsize=(10.3, 3.42), layout="constrained")
+    names = [("E_L336", "E-L336", "#006b60", "o"),
+             ("E_L336_no_drop", "Without global dropout", "#386fa4", "^"),
+             ("E_L336_no_ground", "Without grounding", "#a64b2a", "s")]
+    for k, label, color, marker in names:
+        history = json.loads((folder / "ablation" / f"{k}_history.json").read_text(encoding="utf8"))
+        axes[0].plot([x["epoch"] for x in history], [x["dev_vqa_accuracy"] for x in history],
+                     label=label, color=color, marker=marker, lw=1.9, markersize=4.5)
+    axes[0].set(xticks=range(1,9), xlabel="Training epoch", ylabel="Dev VQA accuracy (%)", ylim=(41.5,58.5))
+    axes[0].legend(loc="lower right", fontsize=8.5, frameon=False)
+    axes[0].set_title("(a) Separate training runs on 8,000 images", weight="bold", fontsize=10.5)
+    data = json.loads((folder / "blend" / "dev.json").read_text(encoding="utf8"))
+    grid = sorted((float(w), a) for w, a in data["dev_by_E_weight"].items())
+    x,y = zip(*grid)
+    idx = x.index(data["selected_E_weight"])
+    axes[1].plot(x,y,color="#176558",marker="o",lw=1.9,markersize=5)
+    axes[1].set(xticks=np.arange(0.5,1.01,0.1),xlabel="E-L336 weight",ylabel="Dev VQA accuracy (%)")
+    axes[1].set_title("(b) Blending the full-training checkpoints", weight="bold", fontsize=10.5)
+    axes[1].scatter([x[idx]],[y[idx]],color="#b35027",s=50,zorder=4)
+    axes[1].annotate(f"{y[idx]:.2f}% at {x[idx]:.2f}",xy=(x[idx], y[idx]),xytext=(0.72, min(y)+.29),
+                     arrowprops={"arrowstyle":"->","color":"#b35027"},fontsize=9,color="#833917")
+    axes[1].set_ylim(min(y)-0.08,max(y)+0.10)
+    for ax in axes:
+        style_ax(ax)
+    save_both(fig, "fig6_ablation")
 
 
 def main():
@@ -380,7 +347,8 @@ def main():
     make_fig3_answer_and_qtypes(all_metrics)
     make_fig4_scaling_and_pairs(all_metrics, small_metrics)
     make_fig5_qualitative()
-    print(f"[Done] Regenerated 5 upgraded 8-model PDF + PNG figures in {FIG_DIR}", flush=True)
+    make_fig6_ablation()
+    print(f"[Done] Wrote six figures to {FIG_DIR}", flush=True)
 
 
 if __name__ == "__main__":

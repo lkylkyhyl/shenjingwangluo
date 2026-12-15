@@ -1,0 +1,91 @@
+{
+  "scoring": "reference_unanimous_v1",
+  "models": {
+    "E_L336": {
+      "epoch": 8,
+      "dev_vqa_accuracy": 57.18525766470972,
+      "trainable_params": 38747322
+    },
+    "E_L336_no_drop": {
+      "epoch": 7,
+      "dev_vqa_accuracy": 56.756593048178175,
+      "trainable_params": 38747322
+    },
+    "E_L336_no_ground": {
+      "epoch": 8,
+      "dev_vqa_accuracy": 54.26474699468828,
+      "trainable_params": 38744249
+    }
+  },
+  "pilot": true,
+  "val2014": {
+    "overall": {
+      "n": 32016,
+      "E_L336": 57.04366566716642,
+      "E_L336_no_drop": 56.89592703648175,
+      "E_L336_no_ground": 54.33033483258371
+    },
+    "yes/no": {
+      "n": 12189,
+      "E_L336": 76.22036262203626,
+      "E_L336_no_drop": 76.23020756419723,
+      "E_L336_no_ground": 72.69833456395111
+    },
+    "number": {
+      "n": 4252,
+      "E_L336": 41.34289746001882,
+      "E_L336_no_drop": 41.44637817497649,
+      "E_L336_no_ground": 39.101599247412985
+    },
+    "other": {
+      "n": 15575,
+      "E_L336": 46.3223113964687,
+      "E_L336_no_drop": 45.98266452648475,
+      "E_L336_no_ground": 44.11300160513644
+    },
+    "how_many": {
+      "n": 3596,
+      "E_L336": 47.23581757508342,
+      "E_L336_no_drop": 47.20522803114572,
+      "E_L336_no_ground": 44.6718576195773
+    },
+    "what_color": {
+      "n": 3008,
+      "E_L336": 62.03125,
+      "E_L336_no_drop": 61.52925531914893,
+      "E_L336_no_ground": 51.090425531914896
+    },
+    "pairs_both_full_pct": {
+      "n": 2112,
+      "E_L336": 25.946969696969695,
+      "E_L336_no_drop": 25.568181818181817,
+      "E_L336_no_ground": 22.727272727272727
+    },
+    "delta_vs_E_pp": {
+      "E_L336_no_drop": {
+        "difference_pp": -0.14773863068465767,
+        "ci95_low_pp": -0.43896667799217154,
+        "ci95_high_pp": 0.13709799759913738,
+        "trials": 2000
+      },
+      "E_L336_no_ground": {
+        "difference_pp": -2.7133308345827087,
+        "ci95_low_pp": -3.155965760706122,
+        "ci95_high_pp": -2.2891450659732087,
+        "trials": 2000
+      }
+    }
+  },
+  "val_runtime": {
+    "seconds": 32.7560510000003,
+    "peak_allocated_GiB": 2.0036492347717285,
+    "batch_size": 128,
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "cached_forward_median_ms_per_batch": {
+      "prefix": 32.6901741027832,
+      "E_L336": 25.961471557617188,
+      "E_L336_no_drop": 25.993215560913086,
+      "E_L336_no_ground": 24.655872344970703
+    }
+  }
+}

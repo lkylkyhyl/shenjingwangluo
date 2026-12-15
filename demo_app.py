@@ -1,22 +1,15 @@
-"""
-Interactive Gradio Web Demo for Topic 15: Multimodal Visual Question Answering (VQA v2 Full).
-Flagship Model:
-  - E-L336: CLIP ViT-L/14@336 + Register-Free MaskCLIP 12x12 Spatial Cross-Attention
-            + Open-Vocab Semantic Grounding + Global-Stream Modality Dropout
-            -> 68.11% Official VQA v2 val2014 (214,354 QA), 75.00% Color Accuracy, 34.7 ms online GPU latency!
-            -> Pure end-to-end neural inference (zero sliding-window crops, zero brittle thresholds!)
+"""本地 VQA 课程演示。可在无 COCO 数据文件的电脑上使用。"""
+import argparse
+from functools import lru_cache
+import os
 
-Also compares the full controlled model progression side-by-side:
-  A (40.09%) -> C (53.97%) -> D (59.69%) -> E-3000 ViT-B/32 (63.48%) -> E-L336 ViT-L/14@336 (68.11%)
-and visualizes E-L336's real internal 12x12 MaskCLIP neural attention heatmap live!
-"""
-
+os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 import html
-import io
 import json
-from pathlib import Path
+import hashlib
+import statistics
 import time
-import zipfile
 
 import gradio as gr
 import matplotlib.cm as cm
@@ -27,10 +20,9 @@ import torch
 from full_config import (
     CLIP_MEAN,
     CLIP_STD,
-    FULL_CACHE_DIR,
-    FULL_DOWNLOADS_DIR,
     FULL_EXPERIMENTS,
     FULL_RESULTS_DIR,
+    ASSETS_DIR as ASSETS,
     FULL_RUNS_DIR,
     MAX_TEXT_LEN,
     PROJECT_DIR,
@@ -41,7 +33,8 @@ from l336_config import (
     L336_RUNS_DIR,
 )
 from l336_models import (
-    OnlineDeploymentModelL336,
+    TextPrefixFrozenL336,
+    extract_l336_visual_tokens,
     VQATrainingModelL336,
     load_clip_l336_offline,
 )
@@ -53,27 +46,41 @@ from models import (
 )
 
 DEMO_SAMPLES_DIR = PROJECT_DIR / "demo_samples"
-B32_VARIANTS = ["A", "C", "D", "E_v3000"]
+B32_VARIANTS = ["A", "B", "C", "D", "E_v3000"]
 DISPLAY_NAMES = {
-    "A": "A · Question-Only (40.09%)",
-    "C": "C · Original Baseline · ViT-B/32 (53.97%)",
-    "D": "D · Norm-FiLM Global · ViT-B/32 (59.69%)",
-    "E_v3000": "E-3000 · 7×7 Spatial XAttn · ViT-B/32 (63.48%)",
-    "E_L336": "E-L336 · MaskCLIP 12×12 · ViT-L/14@336 (68.11%)",
+    "A": "A  仅问题",
+    "B": "B  冻结图文编码器",
+    "C": "C  微调文本末层",
+    "D": "D  全局图文融合",
+    "E_v3000": "E-3000  7×7 空间融合",
+    "D_L336": "D-L336  全局图文融合",
+    "E_L336": "E-L336  12×12 空间融合",
+    "blend": "E + D  加权融合",
 }
-
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-HEATMAP_MODES = [
-    "MaskCLIP Semantic Grounding (12×12)",
-    "Combined Grounding + Learned Cross-Attn (12×12)",
-]
+SELECTION = PROJECT_DIR / "p1_results" / "pilot" / "blend" / "dev.json"
+E_WEIGHT = float(json.loads(SELECTION.read_text(encoding="utf-8"))["selected_E_weight"])
+if not 0 <= E_WEIGHT <= 1:
+    raise ValueError("开发集选出的融合权重超出范围。")
+ANSWER_MODES = {"E-L336 单模型": "E_L336", f"融合模型（E {E_WEIGHT:.0%}，D {1-E_WEIGHT:.0%}）": "blend"}
+HEATMAP_MODES = {"语义定位": "ground_map", "学习到的注意力": "learned_map", "二者均值": "combined_map"}
 
 
 def preprocess_pil_size(image: Image.Image, size: int) -> tuple[torch.Tensor, Image.Image]:
-    """Direct full-image bicubic resize (preserves all edge & corner objects without CenterCrop)."""
+    """Match the evaluation transforms for both encoders."""
     im = image.convert("RGB")
-    view = im.resize((size, size), Image.BICUBIC)
+    if size == 224:
+        w, h = im.size
+        if w < h:
+            nw, nh = 224, max(224, int(round(h * 224.0 / w)))
+        else:
+            nw, nh = max(224, int(round(w * 224.0 / h))), 224
+        if (nw, nh) != im.size:
+            im = im.resize((nw, nh), Image.BICUBIC)
+        left, top = (nw - 224) // 2, (nh - 224) // 2
+        view = im.crop((left, top, left + 224, top + 224))
+    else:
+        view = im.resize((size, size), Image.BICUBIC)
     arr = np.array(view, dtype=np.uint8, copy=True)
     x = torch.from_numpy(arr).unsqueeze(0).to(DEVICE)
     x = x.permute(0, 3, 1, 2).float().div_(255.0)
@@ -117,75 +124,89 @@ def render_attention_overlay(image: Image.Image, attn_12x12: np.ndarray) -> Imag
 
 
 def extract_demo_samples() -> list[list]:
-    """Extract unseen held-out val2014 qualitative examples from val2014.zip for one-click demo."""
-    DEMO_SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
     cases_path = FULL_RESULTS_DIR / "qualitative_examples.json"
-    zip_path = FULL_DOWNLOADS_DIR / "val2014.zip"
+    if not cases_path.is_file():
+        return []
     examples = []
-    if not (cases_path.exists() and zip_path.exists()):
-        return examples
-
-    cases = json.loads(cases_path.read_text(encoding="utf-8"))
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        for case in cases:
-            img_id = int(case["image_id"])
-            out_img = DEMO_SAMPLES_DIR / f"val2014_{img_id:012d}.jpg"
-            if not out_img.exists():
-                raw = zf.read(f"val2014/COCO_val2014_{img_id:012d}.jpg")
-                with Image.open(io.BytesIO(raw)) as im:
-                    im.convert("RGB").save(out_img, format="JPEG", quality=92)
-            examples.append([str(out_img), case["question"]])
+    for case in json.loads(cases_path.read_text(encoding="utf-8")):
+        path = DEMO_SAMPLES_DIR / f"val2014_{int(case['image_id']):012d}.jpg"
+        if path.is_file():
+            examples.append([str(path), case["question"]])
     return examples
 
 
-print(f"[Demo] Loading ViT-B/32 baselines (A, C, D, E-3000) + Flagship ViT-L/14@336 (E-L336) onto {DEVICE}...", flush=True)
-BASE_CLIP_B32 = load_clip_offline()
-TOKENIZER = load_tokenizer()
-VOCABS = {
-    1000: json.loads((FULL_CACHE_DIR / "vocab_1000.json").read_text(encoding="utf-8")),
-    3000: json.loads((FULL_CACHE_DIR / "vocab_3000.json").read_text(encoding="utf-8")),
-}
+def load_vocabulary(k):
+    path = ASSETS / f"vocab_{k}.json"
+    words = json.loads(path.read_text(encoding="utf-8"))
+    if len(words) != k or len(set(words)) != k:
+        raise ValueError(f"Unexpected vocabulary in {path}")
+    expected = json.loads((ASSETS / "vocab_hashes.json").read_text(encoding="utf-8"))
+    if hashlib.sha256("\n".join(words).encode("utf-8")).hexdigest() != expected[str(k)]:
+        raise ValueError(f"Answer order differs from the bundled vocabulary in {path}")
+    return words
 
-B32_MODELS: dict[str, OnlineDeploymentModel] = {}
-for variant in B32_VARIANTS:
-    cfg = FULL_EXPERIMENTS[variant]
-    ckpt = torch.load(FULL_RUNS_DIR / variant / "best.pt", map_location="cpu", weights_only=False)
-    train_model = VQATrainingModel(cfg, clip_model=BASE_CLIP_B32)
-    train_model.load_state_dict(ckpt["state_dict"])
-    B32_MODELS[variant] = OnlineDeploymentModel(BASE_CLIP_B32, train_model).to(DEVICE).eval()
-    del train_model
-del BASE_CLIP_B32
-
-BASE_CLIP_L336 = load_clip_l336_offline().to(DEVICE).eval()
-_cfg_l336 = L336_EXPERIMENTS["E_L336"]
-_ckpt_l336 = torch.load(L336_RUNS_DIR / "E_L336" / "best.pt", map_location="cpu", weights_only=False)
-_tm_l336 = VQATrainingModelL336(_cfg_l336, clip_model=BASE_CLIP_L336)
-_tm_l336.load_state_dict(_ckpt_l336["state_dict"])
-MODEL_L336 = OnlineDeploymentModelL336(BASE_CLIP_L336, _tm_l336).to(DEVICE).eval()
-MODEL_L336.text_prefix = MODEL_L336.text_prefix.to(DEVICE, dtype=torch.bfloat16)
-del _tm_l336, _ckpt_l336
 
 DEMO_EXAMPLES = extract_demo_samples()
 
-# GPU warmup so even the very first UI click reports true steady-state GPU latency (~35 ms)
-if DEVICE.type == "cuda":
-    _d224 = torch.zeros((1, 3, 224, 224), device=DEVICE, dtype=torch.float32)
-    _d336 = torch.zeros((1, 3, IMAGE_SIZE_L336, IMAGE_SIZE_L336), device=DEVICE, dtype=torch.float32)
-    _dtk = tokenize_question(TOKENIZER, "what color is the tree")
-    with torch.inference_mode():
-        for _ in range(3):
-            with torch.amp.autocast("cuda", dtype=torch.float16):
-                for _m in B32_MODELS.values():
-                    _ = _m(_d224 if _m.use_vision else None, _dtk)
-            _ = MODEL_L336(_d336, _dtk, return_attn_map=True)
-    torch.cuda.synchronize(DEVICE)
-    del _d224, _d336, _dtk
 
-print(
-    f"[Demo] Ready! Loaded & warmed up 5 models (A, C, D, E-3000, E-L336) on {DEVICE} "
-    f"(VRAM={torch.cuda.memory_allocated(DEVICE)/1e9:.2f} GB) and {len(DEMO_EXAMPLES)} unseen val2014 samples.",
-    flush=True,
-)
+def weights(folder, name):
+    path = folder / name / "best.pt"
+    if not path.is_file() or path.stat().st_size < 1024:
+        raise FileNotFoundError(f"{name} 权重缺失，请在项目目录运行 python download_weights.py。")
+    return torch.load(path, map_location="cpu", weights_only=True)["state_dict"]
+
+
+@lru_cache(maxsize=1)
+def load_demo():
+    from download_backbones import MODEL_DIR
+    if DEVICE.type != "cuda" or not torch.cuda.is_bf16_supported():
+        raise RuntimeError("演示需要支持 BF16 的 NVIDIA 显卡和 CUDA 版 PyTorch。")
+    if any(not (MODEL_DIR / (k + ".safetensors")).is_file() for k in ("l336", "b32")):
+        raise FileNotFoundError("请先运行 python download_backbones.py 准备两套 CLIP 主干。")
+    torch.set_num_threads(4)
+    vocabs = {k: load_vocabulary(k) for k in (1000, 3000)}
+    tokenizer = load_tokenizer()
+    base = load_clip_offline()
+    models = {}
+    for name in B32_VARIANTS:
+        trained = VQATrainingModel(FULL_EXPERIMENTS[name], clip_model=base)
+        trained.load_state_dict(weights(FULL_RUNS_DIR, name))
+        model = OnlineDeploymentModel(base, trained)
+        # The first ten blocks are frozen in every B/32 variant. Share those weights on the GPU.
+        if models:
+            for field in ("token_embedding", "positional_embedding", "text_prefix"):
+                setattr(model, field, getattr(models["A"], field))
+        if name not in ("A", "B"):
+            for field in ("vis_conv1", "vis_class_emb", "vis_pos_emb", "vis_ln_pre", "vision_prefix"):
+                setattr(model, field, getattr(models["B"], field))
+        models[name] = model.to(DEVICE).eval()
+    del base, trained
+    large = load_clip_l336_offline()
+    prefix = TextPrefixFrozenL336(large).to(DEVICE, dtype=torch.bfloat16).eval()
+    for name in ("E_L336", "D_L336"):
+        trained = VQATrainingModelL336(L336_EXPERIMENTS[name], clip_model=large)
+        trained.load_state_dict(weights(L336_RUNS_DIR, name))
+        models[name] = trained.to(DEVICE).eval()
+    large = large.to(DEVICE).eval()
+    print(f"已加载 {len(models)} 个模型，模型张量占用 {torch.cuda.memory_allocated()/2**30:.2f} GiB。", flush=True)
+    return tokenizer, models, vocabs, large, prefix
+
+
+def l336_logits(large, prefix, models, pixels, tokens, *, blend=True, maps=True):
+    """Use one frozen visual encoder and one frozen text prefix for both classifiers."""
+    eos = tokens.argmax(dim=-1)
+    with torch.autocast("cuda", dtype=torch.float16):
+        vis = extract_l336_visual_tokens(large, pixels).half().bfloat16()
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        hidden, anchor = prefix(tokens, eos)
+        result = models["E_L336"](vis, hidden, anchor, eos, return_attn_map=maps)
+        e, attn = result if maps else (result, None)
+        predictions = {"E_L336": e.float()}
+        if blend:
+            d = models["D_L336"](vis[:, :1], hidden, anchor, eos).float()
+            predictions["D_L336"] = d
+            predictions["blend"] = torch.lerp(d, e.float(), E_WEIGHT)
+    return predictions, attn
 
 
 def logits_to_topk(logits: torch.Tensor, vocab: list[str], top_k: int = 5) -> list[tuple[str, float]]:
@@ -196,45 +217,35 @@ def logits_to_topk(logits: torch.Tensor, vocab: list[str], top_k: int = 5) -> li
 
 
 @torch.inference_mode()
-def infer_b32(variant: str, px_224: torch.Tensor, tokens_32: torch.Tensor, top_k: int = 3):
-    model = B32_MODELS[variant]
-    vocab = VOCABS[FULL_EXPERIMENTS[variant]["vocab_size"]]
-    if DEVICE.type == "cuda":
-        torch.cuda.synchronize(DEVICE)
-    t0 = time.perf_counter()
-    with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEVICE.type == "cuda")):
-        logits = model(px_224 if model.use_vision else None, tokens_32)[0].float()
-    if DEVICE.type == "cuda":
-        torch.cuda.synchronize(DEVICE)
-    ms = (time.perf_counter() - t0) * 1000.0
-    return logits_to_topk(logits, vocab, top_k=top_k), ms
+def infer(image, question):
+    if image is None or not (question or "").strip():
+        raise gr.Error("请上传图片并输入简短的英文问题。")
+    tokenizer, models, vocabs, large, prefix = load_demo()
+    tokens = tokenize_question(tokenizer, question)
+    px224, _ = preprocess_pil_size(image, 224)
+    px336, _ = preprocess_pil_size(image, IMAGE_SIZE_L336)
+    logits, attention = l336_logits(large, prefix, models, px336, tokens)
+    top = {k: logits_to_topk(t[0], vocabs[3000]) for k, t in logits.items()}
+    results = {}
+    with torch.autocast("cuda", dtype=torch.float16):
+        for name in B32_VARIANTS:
+            model = models[name]
+            output = model(px224 if model.use_vision else None, tokens)
+            results[name] = logits_to_topk(output[0].float(), vocabs[FULL_EXPERIMENTS[name]["vocab_size"]], 1)[0]
+    results.update({k: top[k][0] for k in ("D_L336", "E_L336", "blend")})
+    return top, results, {k: v[0].float().cpu().numpy() for k, v in attention.items()}
 
 
-@torch.inference_mode()
-def infer_l336(px_336: torch.Tensor, tokens_32: torch.Tensor, top_k: int = 5):
-    vocab = VOCABS[3000]
-    if DEVICE.type == "cuda":
-        torch.cuda.synchronize(DEVICE)
-    t0 = time.perf_counter()
-    logits_b, maps = MODEL_L336(px_336, tokens_32, return_attn_map=True)
-    logits = logits_b[0].float()
-    if DEVICE.type == "cuda":
-        torch.cuda.synchronize(DEVICE)
-    ms = (time.perf_counter() - t0) * 1000.0
-    maps_np = {k: v[0].float().cpu().numpy() for k, v in maps.items()}
-    return logits_to_topk(logits, vocab, top_k=top_k), ms, maps_np
-
-
-def render_top5_html(top5: list[tuple[str, float]], subtitle: str = "E-L336 (ViT-L/14@336) Top-5 Candidate Answers (Sigmoid Confidence)") -> str:
+def render_top5_html(top5: list[tuple[str, float]], subtitle: str = "E-L336  ·  前五个候选答案") -> str:
     """Render Top-5 confidence bars as fresh HTML (immune to browser-translate DOM desync)."""
     if not top5:
-        return '<div translate="no" class="notranslate" style="padding:14px;color:#64748b;">Waiting for input...</div>'
+        return '<div translate="no" class="notranslate" style="padding:14px;color:#64748b;">选择示例或上传图片后，点击「回答问题」。</div>'
     best_ans, best_conf = top5[0]
     rows_html = []
     for rank, (ans, conf) in enumerate(top5, 1):
         pct = conf * 100.0
         bar_w = max(1.0, min(100.0, pct))
-        bar_col = "#ea580c" if rank == 1 else "#fb923c"
+        bar_col = "#016b63" if rank == 1 else "#86c8bc"
         fw = "700" if rank == 1 else "500"
         safe_ans = html.escape(ans)
         rows_html.append(
@@ -251,176 +262,135 @@ def render_top5_html(top5: list[tuple[str, float]], subtitle: str = "E-L336 (ViT
         '<div translate="no" class="notranslate" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;background:#ffffff;">'
         f'  <div style="font-size:12px;color:#64748b;margin-bottom:4px;">{html.escape(subtitle)}</div>'
         f'  <div style="text-align:center;font-size:26px;font-weight:800;color:#0f172a;margin:4px 0 10px 0;">{html.escape(best_ans)} '
-        f'<span style="font-size:16px;font-weight:600;color:#ea580c;">({best_conf*100:.1f}%)</span></div>'
+        f'<span style="font-size:16px;font-weight:600;color:#016b63;">({best_conf*100:.1f}%)</span></div>'
         + "".join(rows_html)
         + "</div>"
     )
 
 
-def predict_single(image: Image.Image, question: str, heatmap_mode: str):
-    if image is None or not question or not question.strip():
-        return render_top5_html([]), "Please upload an image and enter an English question.", [], None
-
-    px_224, _ = preprocess_pil_size(image, 224)
-    px_336, _ = preprocess_pil_size(image, IMAGE_SIZE_L336)
-    tokens_32 = tokenize_question(TOKENIZER, question)
-
-    rows = []
-    for v in B32_VARIANTS:
-        topk, ms = infer_b32(v, px_224, tokens_32, top_k=3)
-        rows.append([
-            DISPLAY_NAMES[v],
-            topk[0][0],
-            f"{topk[0][1] * 100:.1f}%",
-            ", ".join(f"{a} ({c*100:.0f}%)" for a, c in topk[1:3]),
-            f"{ms:.1f} ms",
-        ])
-
-    top5_l336, ms_l336, maps_np = infer_l336(px_336, tokens_32, top_k=5)
-    rows.append([
-        DISPLAY_NAMES["E_L336"],
-        top5_l336[0][0],
-        f"{top5_l336[0][1] * 100:.1f}%",
-        ", ".join(f"{a} ({c*100:.0f}%)" for a, c in top5_l336[1:3]),
-        f"{ms_l336:.1f} ms",
-    ])
-
-    best_ans, best_conf = top5_l336[0]
-    summary_md = (
-        f"### Flagship Model (`E-L336 · ViT-L/14@336`) Prediction: **`{best_ans}`**\n"
-        f"- **Sigmoid Confidence**: `{best_conf * 100:.1f}%` · "
-        f"**GPU Online Latency**: `{ms_l336:.1f} ms` (`{DEVICE}`)\n"
-        f"- **Architecture**: Pure end-to-end `336×336` Register-Free MaskCLIP `12×12` Spatial Cross-Attention (zero crops / zero thresholds)"
-    )
-
-    map_key = "ground_map" if heatmap_mode == HEATMAP_MODES[0] else "combined_map"
-    attn_overlay = render_attention_overlay(image, maps_np[map_key])
-    top5_html = render_top5_html(top5_l336)
-    return top5_html, summary_md, rows, attn_overlay
+def predict_single(image, question, mode, choice):
+    top, results, attention = infer(image, question)
+    rows = [[DISPLAY_NAMES[k], a, f"{s:.1%}"] for k, (a, s) in results.items()]
+    return render_top5_html(top[ANSWER_MODES[choice]], choice + "  ·  前五个候选答案"), rows, render_attention_overlay(image, attention[HEATMAP_MODES[mode]])
 
 
-def predict_pair(image1: Image.Image, image2: Image.Image, question: str):
-    if image1 is None or image2 is None or not question or not question.strip():
-        return "Please provide **both images** and a shared English question.", []
-
-    px1_224, _ = preprocess_pil_size(image1, 224)
-    px2_224, _ = preprocess_pil_size(image2, 224)
-    px1_336, _ = preprocess_pil_size(image1, IMAGE_SIZE_L336)
-    px2_336, _ = preprocess_pil_size(image2, IMAGE_SIZE_L336)
-    tok = tokenize_question(TOKENIZER, question)
-
-    rows = []
-    a_a1, a_a2 = "", ""
-    for v in B32_VARIANTS:
-        t1, _ = infer_b32(v, px1_224, tok, top_k=1)
-        t2, _ = infer_b32(v, px2_224, tok, top_k=1)
-        ans1, c1 = t1[0]
-        ans2, c2 = t2[0]
-        if v == "A":
-            a_a1, a_a2 = ans1, ans2
-        changed = "Yes (Visual-grounded)" if ans1 != ans2 else "No (Same output)"
-        rows.append([DISPLAY_NAMES[v], f"{ans1} ({c1*100:.1f}%)", f"{ans2} ({c2*100:.1f}%)", changed])
-
-    t1_l, _, _ = infer_l336(px1_336, tok, top_k=1)
-    t2_l, _, _ = infer_l336(px2_336, tok, top_k=1)
-    l_a1, l_c1 = t1_l[0]
-    l_a2, l_c2 = t2_l[0]
-    changed_l = "Yes (Visual-grounded)" if l_a1 != l_a2 else "No (Same output)"
-    rows.append([DISPLAY_NAMES["E_L336"], f"{l_a1} ({l_c1*100:.1f}%)", f"{l_a2} ({l_c2*100:.1f}%)", changed_l])
-
-    verdict = (
-        f"### Same-Question Different-Image Diagnostic\n"
-        f"- **Question**: *{question.strip()}*\n"
-        f"- **Question-Only (`A`)**: `{a_a1}` vs `{a_a2}` (cannot see image)\n"
-        f"- **Flagship (`E-L336 · ViT-L/14@336`)**: **`{l_a1}`** vs **`{l_a2}`**"
-    )
-    return verdict, rows
+def predict_pair(left, right, question):
+    if left is None or right is None:
+        raise gr.Error("请提供两张图片。")
+    _, a, _ = infer(left, question)
+    _, b, _ = infer(right, question)
+    rows = [[DISPLAY_NAMES[k], f"{a[k][0]}  ({a[k][1]:.1%})", f"{b[k][0]}  ({b[k][1]:.1%})",
+             "变化" if a[k][0] != b[k][0] else "相同"] for k in a]
+    return rows
 
 
-def build_ui() -> gr.Blocks:
-    with gr.Blocks(title="Topic 15: CLIP ViT-L/14@336 MaskCLIP VQA Demo", elem_classes=["notranslate"]) as demo:
-        gr.Markdown(
-            "# Topic 15: Multimodal Visual Question Answering (VQA v2 Full · CLIP ViT-L/14@336)\n"
-            "Powered by **`E-L336`: CLIP ViT-L/14@336 + Register-Free MaskCLIP 12×12 Spatial Cross-Attention + Open-Vocab Grounding** — "
-            "**68.11%** official VQA v2 `val2014` accuracy (214,354 questions, **+14.14 pp** over reference baseline `C`, **75.00%** Color Accuracy, **33.5 ms** online GPU latency)."
-        )
+def export_examples():
+    output = PROJECT_DIR / "diagnostics"
+    output.mkdir(exist_ok=True)
+    cases = json.loads((FULL_RESULTS_DIR / "qualitative_examples.json").read_text(encoding="utf-8"))
+    report = []
+    for case in cases:
+        path = DEMO_SAMPLES_DIR / f"val2014_{case['image_id']:012d}.jpg"
+        with Image.open(path) as image:
+            top, results, attention = infer(image, case["question"])
+            overlay = render_attention_overlay(image, attention["ground_map"])
+            overlay.save(output / f"attention_{case['question_id']}.jpg", quality=92)
+        record = {k: case[k] for k in ("question_id", "image_id", "question", "reference", "reference_votes")}
+        record["predictions"] = {k: dict(answer=a, sigmoid_score=s) for k, (a, s) in results.items()}
+        record["top5"] = top
+        report.append(record)
+        print(case["question"], top["E_L336"][0], top["blend"][0], "reference", case["reference"], flush=True)
+    (output / "demo_predictions.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"峰值显存 {torch.cuda.max_memory_allocated()/2**30:.2f} GiB", flush=True)
 
-        with gr.Tabs():
-            with gr.Tab("Live Single-Image VQA & Model Progression"):
-                with gr.Row():
-                    with gr.Column(scale=5):
-                        img_in = gr.Image(type="pil", label="Upload Image (or click an unseen val2014 example below)", height=290)
-                        q_in = gr.Textbox(
-                            label="English Question",
-                            placeholder="e.g., What color is the leaf? / What color is the tree? / How many people are there?",
-                        )
-                        hm_in = gr.Radio(
-                            choices=HEATMAP_MODES,
-                            value=HEATMAP_MODES[0],
-                            label="Neural Attention Map Visualization (E-L336 Internal 12×12 Attention)",
-                        )
-                        attn_out = gr.Image(type="pil", label="E-L336 Live Internal 12×12 Attention Heatmap", height=220, interactive=False)
-                        run_btn = gr.Button("Predict Answer", variant="primary")
-                    with gr.Column(scale=6):
-                        summary_out = gr.Markdown("Upload an image and ask a question to run live GPU inference.")
-                        top5_out = gr.HTML(value=render_top5_html([]))
-                        compare_table = gr.Dataframe(
-                            headers=["Model Variant (Full val2014 Acc)", "Top-1", "Conf.", "Top-2 / Top-3", "Latency"],
-                            label="Controlled Model Progression (A 40.1% → C 54.0% → D 59.7% → E-3000 B/32 63.5% → E-L336 L/14@336 68.1%)",
-                            interactive=False,
-                        )
 
-                run_btn.click(
-                    predict_single,
-                    inputs=[img_in, q_in, hm_in],
-                    outputs=[top5_out, summary_out, compare_table, attn_out],
-                )
-                q_in.submit(
-                    predict_single,
-                    inputs=[img_in, q_in, hm_in],
-                    outputs=[top5_out, summary_out, compare_table, attn_out],
-                )
+@torch.inference_mode()
+def benchmark():
+    """Time the two L336 inference choices with shared frozen modules and no heatmaps."""
+    tokenizer, models, _, large, prefix = load_demo()
+    example, question = DEMO_EXAMPLES[0]
+    with Image.open(example) as image:
+        pixels, _ = preprocess_pil_size(image, IMAGE_SIZE_L336)
+    tokens = tokenize_question(tokenizer, question)
+    runtime = {"gpu": torch.cuda.get_device_name(), "torch_version": str(torch.__version__),
+               "batch_size": 1, "text_tokens": MAX_TEXT_LEN, "resolution": IMAGE_SIZE_L336,
+               "warmup": 15, "repeats": 60, "weight_E": E_WEIGHT,
+               "excludes": ["image_decode", "resize", "tokenizer", "heatmaps", "other_models", "web_ui"],
+               "resident_demo_GiB": torch.cuda.memory_allocated()/2**30,
+               "additional_D_parameters": sum(p.numel() for p in models["D_L336"].parameters())}
+    for both, name in [(False, "E_L336"), (True, "blend")]:
+        timings = []
+        torch.cuda.reset_peak_memory_stats()
+        for i in range(runtime["warmup"]+runtime["repeats"]):
+            torch.cuda.synchronize()
+            start = time.perf_counter()
+            l336_logits(large, prefix, models, pixels, tokens, blend=both, maps=False)
+            torch.cuda.synchronize()
+            if i >= runtime["warmup"]:
+                timings.append((time.perf_counter()-start)*1000)
+        runtime[name] = {"p50_ms": statistics.median(timings), "peak_with_all_models_GiB": torch.cuda.max_memory_allocated()/2**30,
+                         "raw_ms": timings}
+        print(name, runtime[name]["p50_ms"], "ms, peak", runtime[name]["peak_with_all_models_GiB"], "GiB", flush=True)
+    output = PROJECT_DIR / "diagnostics"
+    output.mkdir(exist_ok=True)
+    (output / "latency.json").write_text(json.dumps(runtime, indent=2), encoding="utf-8")
 
-                if DEMO_EXAMPLES:
-                    gr.Examples(
-                        examples=DEMO_EXAMPLES,
-                        inputs=[img_in, q_in],
-                        label="Unseen Held-Out MS COCO val2014 Test Examples (Click to Load)",
-                    )
 
-            with gr.Tab("Same-Question Different-Image Test (Complementary Pair)"):
-                gr.Markdown(
-                    "Upload two different images and ask the **exact same question** to test whether the model truly grounds its answer in visual evidence rather than language priors."
-                )
-                with gr.Row():
-                    p_img1 = gr.Image(type="pil", label="Image 1", height=290)
-                    p_img2 = gr.Image(type="pil", label="Image 2", height=290)
-                p_q = gr.Textbox(label="Shared English Question", value="What color is the bike?")
-                p_btn = gr.Button("Compare Models on Image Pair", variant="primary")
-                p_verdict = gr.Markdown()
-                p_table = gr.Dataframe(
-                    headers=["Model Variant", "Image 1 Answer", "Image 2 Answer", "Changes Across Images?"],
-                    label="Visual Grounding Comparison (A → C → D → E-3000 B/32 → E-L336 L/14@336)",
-                    interactive=False,
-                )
-                p_btn.click(predict_pair, inputs=[p_img1, p_img2, p_q], outputs=[p_verdict, p_table])
-                p_q.submit(predict_pair, inputs=[p_img1, p_img2, p_q], outputs=[p_verdict, p_table])
-
-                if len(DEMO_EXAMPLES) >= 2:
-                    gr.Examples(
-                        examples=[[DEMO_EXAMPLES[0][0], DEMO_EXAMPLES[1][0], DEMO_EXAMPLES[0][1]]],
-                        inputs=[p_img1, p_img2, p_q],
-                        label="Official val2014 Complementary Pair Example",
-                    )
-
+def build_ui():
+    with gr.Blocks(title="图文视觉问答 · 第 15 题", analytics_enabled=False) as demo:
+        gr.Markdown("# 图文视觉问答 · VQA\n\n上传图片，用简短的英文提问。模型从固定词表中选出短答案。"
+                    "表中的置信度是未经校准的 sigmoid 分数，各选项之和可以超过 100%。")
+        with gr.Tab("单图问答"):
+            with gr.Row():
+                with gr.Column():
+                    photo = gr.Image(label="问题图片", type="pil", height=302, sources=["upload", "clipboard"])
+                    question = gr.Textbox(label="英文问题", placeholder="How many yellow vases?", max_lines=2)
+                    choice = gr.Radio(list(ANSWER_MODES), value=list(ANSWER_MODES)[1], label="首选回答模型")
+                    run = gr.Button("回答问题", variant="primary")
+                    if DEMO_EXAMPLES:
+                        gr.Examples(DEMO_EXAMPLES, [photo, question], label="试试公开验证集中的四道题", cache_examples=False)
+                with gr.Column():
+                    candidates = gr.HTML(value=render_top5_html([]))
+                    comparison = gr.Dataframe(headers=["模型", "首选答案", "置信度"], datatype=["str"]*3,
+                                              interactive=False, label="各模型在同一道题上的回答", max_height=410)
+            with gr.Accordion("查看 E-L336 分支的空间响应", open=True):
+                mode = gr.Radio(list(HEATMAP_MODES), value="语义定位", label="热图来源")
+                overlay = gr.Image(label="12×12 图块响应，暖色代表相对较高的权重", interactive=False, height=270)
+                gr.Markdown("热图显示模型内部权重，无法单独证明答案正确或物体定位准确。")
+            run.click(predict_single, [photo, question, mode, choice], [candidates, comparison, overlay])
+            question.submit(predict_single, [photo, question, mode, choice], [candidates, comparison, overlay])
+            def update_display(im, q, hm, selected):
+                if im is None or not (q or "").strip():
+                    return render_top5_html([]), [], None
+                return predict_single(im, q, hm, selected)
+            for option in (mode, choice):
+                option.input(update_display, [photo, question, mode, choice], [candidates, comparison, overlay])
+        with gr.Tab("同问换图"):
+            gr.Markdown("保持问题不变，观察答案是否随图像改变。示例中的两张车图，人工多数答案依次为 **black** 和 **white**。"
+                        "换图后即使答案发生变化，也需要分别核对两张图。")
+            pair = DEMO_EXAMPLES[:2] if len(DEMO_EXAMPLES) >= 2 and DEMO_EXAMPLES[0][1] == DEMO_EXAMPLES[1][1] else []
+            with gr.Row():
+                left = gr.Image(value=pair[0][0] if pair else None, type="pil", label="图片一", height=280)
+                right = gr.Image(value=pair[1][0] if pair else None, type="pil", label="图片二", height=280)
+            shared = gr.Textbox(label="共同的英文问题", value=pair[0][1] if pair else "")
+            compare = gr.Button("比较两张图的回答", variant="primary")
+            table = gr.Dataframe(headers=["模型", "图片一", "图片二", "是否变化"], datatype=["str"]*4, interactive=False)
+            compare.click(predict_pair, [left, right, shared], table)
     return demo
 
 
 if __name__ == "__main__":
-    app = build_ui()
-    app.launch(
-        server_name="127.0.0.1",
-        server_port=7860,
-        share=False,
-        head='<meta name="google" content="notranslate">',
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--export-examples", action="store_true", help="生成四道样例的真实预测和热图后退出")
+    parser.add_argument("--benchmark", action="store_true", help="测量单模型与融合模型的前向耗时")
+    parser.add_argument("--open", action="store_true", help="启动后打开本机演示页")
+    parser.add_argument("--port", type=int, help="指定端口，默认从 7860 开始寻找可用端口")
+    args = parser.parse_args()
+    load_demo()
+    if args.benchmark:
+        benchmark()
+    if args.export_examples:
+        export_examples()
+    if not args.benchmark and not args.export_examples:
+        build_ui().queue(default_concurrency_limit=1).launch(
+            server_name="127.0.0.1", server_port=args.port, share=False, inbrowser=args.open, allowed_paths=[str(DEMO_SAMPLES_DIR)])

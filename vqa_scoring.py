@@ -5,7 +5,6 @@ from functools import lru_cache
 import re
 
 import numpy as np
-from sklearn.metrics import f1_score
 
 # Official VQA v2 ten-annotator leave-one-out score in tenths:
 # avg over leaving 1 annotator out of min(matches_in_other_9 / 3, 1.0)
@@ -98,6 +97,16 @@ def training_answer_counts(answers) -> Counter:
     return counts
 
 
+def evaluation_answer_counts(answers) -> Counter:
+    """The reference evaluator skips normalization on unanimous stripped answers."""
+    raw = [strip_answer(a) for a in answers]
+    if len(raw) != 10:
+        raise ValueError(f"Expected ten human answers, received {len(raw)}")
+    if len(set(raw)) == 1:
+        return Counter(raw)
+    return Counter(normalize_vqa_answer(a) for a in raw)
+
+
 def build_vocabulary_from_train(train_answers_series, vocab_size: int) -> list[str]:
     """Build Top-K answer vocabulary from all 10 normalized votes in train split."""
     votes = Counter()
@@ -109,7 +118,7 @@ def build_vocabulary_from_train(train_answers_series, vocab_size: int) -> list[s
     return ranked[:vocab_size]
 
 
-def prepare_soft_targets(answers_series, vocab: list[str]) -> tuple[list[list[tuple[int, int]]], np.ndarray]:
+def prepare_soft_targets(answers_series, vocab: list[str], *, training: bool = True) -> tuple[list[list[tuple[int, int]]], np.ndarray]:
     """
     Returns:
       sparse_tenths: per-question list of (class_idx, score_in_tenths 0..10)
@@ -120,7 +129,7 @@ def prepare_soft_targets(answers_series, vocab: list[str]) -> tuple[list[list[tu
     oracle_any = np.zeros(len(answers_series), dtype=np.int16)
 
     for i, ans_list in enumerate(answers_series):
-        norm_counts = Counter(normalize_vqa_answer(a) for a in ans_list)
+        norm_counts = (training_answer_counts if training else evaluation_answer_counts)(ans_list)
         if norm_counts:
             max_cnt = max(norm_counts.values())
             oracle_any[i] = SCORE_TENTHS[min(max_cnt, 10)]
@@ -137,9 +146,10 @@ def prepare_soft_targets(answers_series, vocab: list[str]) -> tuple[list[list[tu
 
 def score_prediction_tenths(pred_ans: str, gt_answers) -> int:
     """Official VQA v2 ten-annotator leave-one-out score in tenths (0..10)."""
-    pred_norm = normalize_vqa_answer(pred_ans)
-    matches = sum(1 for a in gt_answers if normalize_vqa_answer(a) == pred_norm)
-    return SCORE_TENTHS[min(matches, 10)]
+    raw = [strip_answer(a) for a in gt_answers]
+    counts = evaluation_answer_counts(raw)
+    prediction = strip_answer(pred_ans) if len(set(raw)) == 1 else normalize_vqa_answer(pred_ans)
+    return SCORE_TENTHS[counts[prediction]]
 
 
 def build_same_question_pairs(records: list[dict]) -> list[tuple[int, int]]:
@@ -206,6 +216,8 @@ def evaluate_full_metrics(
     pairs: list[tuple[int, int]],
 ) -> tuple[dict, np.ndarray]:
     """Compute official VQA v2 Accuracy, per-answer-type, per-question-prefix, Macro-F1, and pair score."""
+    from sklearn.metrics import f1_score
+
     n = len(records)
     vocab_set = set(vocab)
     scores_tenths = np.zeros(n, dtype=np.int16)

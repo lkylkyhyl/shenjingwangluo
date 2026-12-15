@@ -1,0 +1,37 @@
+{
+  "commit": "52087cda27465e5c8fda46b0f549c821608f270c",
+  "weights": {
+    "full_runs/A/best.pt": {
+      "bytes": 5202653,
+      "sha256": "550219956367040dc00a0560ff8a045727e6bffb0ea8dad682cc9e91a7677f4a"
+    },
+    "full_runs/B/best.pt": {
+      "bytes": 5202653,
+      "sha256": "d591d773e5bbcb887362195b40de1e644fe4b1463dcf7dc7d4b7c85efe7cb9bf"
+    },
+    "full_runs/C/best.pt": {
+      "bytes": 31486275,
+      "sha256": "a138ae82dd8b8afd9485fdee8545a4915fc8b940824179950f11c627d4713190"
+    },
+    "full_runs/D/best.pt": {
+      "bytes": 49877685,
+      "sha256": "f745b6ed979a4f51bf66258d81a9c8a5e16bb7e5c8795ee7d152a1fdcab05dc2"
+    },
+    "full_runs/E/best.pt": {
+      "bytes": 125926907,
+      "sha256": "6f05c5b93d96e617f8cebb31f41c2d520346362fe0c4c4d25fde61a737d5f4e5"
+    },
+    "full_runs/E_v3000/best.pt": {
+      "bytes": 132078907,
+      "sha256": "7170b438131fc5dd19d374fcf6fa0003e7e2c6b19e0f793ca0e0569964697512"
+    },
+    "full_runs_l336/D_L336/best.pt": {
+      "bytes": 109221301,
+      "sha256": "44454e0607a7025933fef07ec5f5da8bea89f24b9b21154e902be131d698bcbc"
+    },
+    "full_runs_l336/E_L336/best.pt": {
+      "bytes": 155026347,
+      "sha256": "886da0d29f171c1cf73116368b8243efa08fab869611ef41e75053653a61a76c"
+    }
+  }
+}

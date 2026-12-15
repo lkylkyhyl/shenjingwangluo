@@ -1,0 +1,56 @@
+{
+  "manifest": {
+    "split_counts": {
+      "train": {
+        "questions": 42539,
+        "covered_questions": 41647,
+        "coverage_pct": 97.90310068407814,
+        "fixed_vocab_oracle_pct": 92.61571734173346,
+        "all_human_oracle_pct": 96.44443922048004,
+        "vocab_cost_pp": 3.8287218787465775
+      },
+      "dev": {
+        "questions": 21462,
+        "covered_questions": 21014,
+        "coverage_pct": 97.9125896934116,
+        "fixed_vocab_oracle_pct": 92.75510204081633,
+        "all_human_oracle_pct": 96.5986394557823,
+        "vocab_cost_pp": 3.8435374149659793
+      },
+      "test": {
+        "questions": 32016,
+        "covered_questions": 31353,
+        "coverage_pct": 97.92916041979011,
+        "fixed_vocab_oracle_pct": 92.5268615692154,
+        "all_human_oracle_pct": 96.36931534232885,
+        "vocab_cost_pp": 3.842453773113448
+      }
+    },
+    "seed_train": 42,
+    "seed_val": 43,
+    "scoring": "reference_unanimous_v1",
+    "id_sha256": "eddc5a587b7ec283495af03bb5cac002b88fd4a4ab86e973fceeb07eb2524bf4",
+    "vocab_sha256": "a3fd1e4ef6355607798d2ae33470d6e2698f8647fc6887eca794a4b1d930a799"
+  },
+  "config": {
+    "name": "E-L336 without global dropout",
+    "short": "No global dropout",
+    "arch": "l336_spatial",
+    "vocab_size": 3000,
+    "epochs": 8,
+    "batch_size": 128,
+    "head_lr": 0.001,
+    "cross_lr": 0.0004,
+    "backbone_lr": 2.5e-05,
+    "weight_decay": 0.02,
+    "loss": "sum_bce",
+    "scheduler": "warmup_cosine",
+    "prior_bias_init": true,
+    "unfreeze_text_blocks": 2,
+    "global_drop": 0.0,
+    "use_vision": true,
+    "use_spatial": true
+  },
+  "seed": 42,
+  "variant": "E_L336_no_drop"
+}

@@ -3,7 +3,7 @@
 import copy
 import hashlib
 import math
-import os
+from download_backbones import MODEL_DIR
 import time
 
 import torch
@@ -15,8 +15,9 @@ from config import CLIP_MODEL_NAME, CLIP_PRETRAINED, MAX_TEXT_LEN, SEED, SPLIT_L
 
 
 def load_clip_offline():
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    model, _, _ = open_clip.create_model_and_transforms(CLIP_MODEL_NAME, pretrained=CLIP_PRETRAINED)
+    local = MODEL_DIR / "b32.safetensors"
+    model, _, _ = open_clip.create_model_and_transforms(
+        CLIP_MODEL_NAME, pretrained=str(local) if local.is_file() else CLIP_PRETRAINED)
     model.eval()
     for p in model.parameters():
         p.requires_grad = False

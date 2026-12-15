@@ -1,10 +1,4 @@
-"""
-Memory-safe, resumable Full VQA v2 trainer for CLIP ViT-L/14@336 models (D_L336 & E_L336):
-  - D_L336: Preloads only global [CLS] token (121 MB VRAM) -> trains 8 epochs in ~3 min
-  - E_L336: Streams chunked 12x12 MaskCLIP + [CLS] (~891 MB/chunk) onto GPU -> < 1 GB CPU RAM, < 5 GB VRAM
-  - Uses native RTX 4060 BF16 TensorCores + online frozen TextPrefixFrozenL336 (0 GB text disk cache!)
-  - Strictly selects best.pt on image-disjoint dev split (4,000 imgs / 21,462 QA)
-"""
+"""Train L336 models on the original split or on the separately cached P1 cohort."""
 
 import argparse
 import json
@@ -14,10 +8,11 @@ import time
 
 import numpy as np
 import torch
-import torch.nn as nn
+from models import head_sha256
 import torch.nn.functional as F
 
 from l336_config import (
+    ABLATION_ORDER,
     BASE_CACHE_DIR,
     CHUNK_IMAGES_L336,
     L336_CACHE_DIR,
@@ -32,6 +27,7 @@ from l336_models import (
     load_clip_l336_offline,
 )
 from train_full import (
+    atomic_save,
     init_prior_bias_from_compact,
     scatter_batch_targets,
     score_batch_preds,
@@ -45,18 +41,53 @@ def set_seed(seed: int):
     torch.cuda.manual_seed_all(seed)
 
 
+class PilotTextCache:
+    """Reuse only frozen CLIP outputs. Group identical token rows across train and dev."""
+
+    @torch.no_grad()
+    def __init__(self, prefix, device):
+        from p1_data import P1_ROOT
+        parts = [np.load(P1_ROOT / f"txt_tokens_{split}.npy") for split in ("train", "dev")]
+        rows, inverse = np.unique(np.concatenate(parts), axis=0, return_inverse=True)
+        inverse = inverse.reshape(-1)
+        self.lookup = {"train": inverse[:len(parts[0])], "dev": inverse[len(parts[0]):]}
+        # Leave at least 3 GiB available for the head, optimizer, chunk and temporary tensors.
+        where = device if torch.cuda.mem_get_info()[0] > 5.25 * 2**30 else torch.device("cpu")
+        self.hidden = torch.empty((len(rows), 32, 768), device=where, dtype=torch.bfloat16)
+        self.anchor = torch.empty((len(rows), 768), device=where, dtype=torch.float32)
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            for start in range(0, len(rows), 128):
+                tokens = torch.as_tensor(rows[start:start+128], device=device, dtype=torch.long)
+                hidden, anchor = prefix(tokens, tokens.argmax(dim=1))
+                self.hidden[start:start+len(tokens)].copy_(hidden)
+                self.anchor[start:start+len(tokens)].copy_(anchor)
+        print(f"[Pilot] Cached {len(rows):,} distinct frozen text inputs on {where}", flush=True)
+
+    def __call__(self, store, idx):
+        if not hasattr(store, "cached_ids"):
+            store.cached_ids = torch.as_tensor(self.lookup[store.split][store.keep], device=self.hidden.device)
+        keys = store.cached_ids[idx.to(self.hidden.device)]
+        return self.hidden[keys].to(idx.device), self.anchor[keys].to(idx.device)
+
+
+def batch_text(prefix, store, idx):
+    if isinstance(prefix, PilotTextCache):
+        return prefix(store, idx)
+    return prefix(store.tokens_32[idx], store.eos_idx[idx])
+
+
 class L336SplitStore:
     """Chunked GPU-friendly store reusing exact targets/slots/tokens from base cache + L336 visual chunks."""
 
-    def __init__(self, split: str, cfg: dict, device: torch.device):
+    def __init__(self, split: str, cfg: dict, device: torch.device, *, base_dir=BASE_CACHE_DIR, visual_dir=L336_CACHE_DIR):
         self.split = split
         self.cfg = cfg
         self.device = device
         self.vocab_size = cfg["vocab_size"]
         self.use_spatial = cfg["use_spatial"]
 
-        t_idx = np.load(BASE_CACHE_DIR / f"targets_{self.vocab_size}_{split}_idx.npy")
-        t_val = np.load(BASE_CACHE_DIR / f"targets_{self.vocab_size}_{split}_val.npy")
+        t_idx = np.load(base_dir / f"targets_{self.vocab_size}_{split}_idx.npy")
+        t_val = np.load(base_dir / f"targets_{self.vocab_size}_{split}_val.npy")
         keep = np.flatnonzero(t_idx[:, 0] >= 0) if split == "train" else np.arange(len(t_idx), dtype=np.int64)
         self.keep = keep
 
@@ -65,16 +96,16 @@ class L336SplitStore:
         self.target_idx = torch.as_tensor(self.target_idx_np, device=device)
         self.target_val = torch.as_tensor(self.target_val_np, device=device)
 
-        img_slots_np = np.load(BASE_CACHE_DIR / f"img_slots_{split}.npy")[keep]
+        img_slots_np = np.load(base_dir / f"img_slots_{split}.npy")[keep]
         self.img_slots_np = np.ascontiguousarray(img_slots_np)
         self.img_slots = torch.as_tensor(self.img_slots_np, device=device, dtype=torch.long)
 
-        tok = np.load(BASE_CACHE_DIR / f"txt_tokens_{split}.npy")[keep]
-        eos = np.load(BASE_CACHE_DIR / f"txt_eos_{split}.npy")[keep]
+        tok = np.load(base_dir / f"txt_tokens_{split}.npy")[keep]
+        eos = np.load(base_dir / f"txt_eos_{split}.npy")[keep]
         self.tokens_32 = torch.as_tensor(np.ascontiguousarray(tok), device=device, dtype=torch.long)
         self.eos_idx = torch.as_tensor(np.ascontiguousarray(eos), device=device, dtype=torch.long)
 
-        split_ids = json.loads((L336_CACHE_DIR / "split_image_ids.json").read_text(encoding="utf-8"))
+        split_ids = json.loads((visual_dir / "split_image_ids.json").read_text(encoding="utf-8"))
         self.n_img = len(split_ids[split])
         self.n_chunks = (self.n_img + CHUNK_IMAGES_L336 - 1) // CHUNK_IMAGES_L336
 
@@ -88,14 +119,14 @@ class L336SplitStore:
                 c_end = min(c_start + CHUNK_IMAGES_L336, self.n_img)
                 q_positions = np.flatnonzero(chunk_ids == c)
                 if len(q_positions) > 0:
-                    c_path = L336_CACHE_DIR / f"vis_l336_{split}_c{c:02d}.npy"
+                    c_path = visual_dir / f"vis_l336_{split}_c{c:02d}.npy"
                     assert c_path.exists(), f"Missing visual chunk: {c_path}"
                     self.chunks.append((c, c_start, c_end, c_path, q_positions))
         else:
             # Global-only D_L336: load ONLY Token 0 ([CLS]) from each chunk -> ~121 MB total on GPU!
             cls_parts = []
             for c in range(self.n_chunks):
-                c_path = L336_CACHE_DIR / f"vis_l336_{split}_c{c:02d}.npy"
+                c_path = visual_dir / f"vis_l336_{split}_c{c:02d}.npy"
                 arr = np.load(c_path, mmap_mode="r")
                 cls_parts.append(np.array(arr[:, 0:1, :], copy=True))  # [N_c, 1, 768] fp16
                 del arr
@@ -165,7 +196,7 @@ def evaluate_dev(
                 for start in range(0, len(q_pos_gpu), batch_size):
                     idx_g = q_pos_gpu[start : start + batch_size]
                     v_in = vis_chunk[dev_store.img_slots[idx_g] - c_start]
-                    t_h10, q_clip = text_prefix(dev_store.tokens_32[idx_g], dev_store.eos_idx[idx_g])
+                    t_h10, q_clip = batch_text(text_prefix, dev_store, idx_g)
                     logits = model(v_in, t_h10, q_clip, dev_store.eos_idx[idx_g]).float()
                     targets = scatter_batch_targets(dev_store.target_idx[idx_g], dev_store.target_val[idx_g], dev_store.vocab_size)
                     loss = F.binary_cross_entropy_with_logits(logits, targets, reduction="sum") / logits.size(0)
@@ -181,7 +212,7 @@ def evaluate_dev(
             for start in range(0, len(dev_store), batch_size):
                 idx_g = all_idx[start : start + batch_size]
                 v_in = dev_store.vis_cls_all[dev_store.img_slots[idx_g]]
-                t_h10, q_clip = text_prefix(dev_store.tokens_32[idx_g], dev_store.eos_idx[idx_g])
+                t_h10, q_clip = batch_text(text_prefix, dev_store, idx_g)
                 logits = model(v_in, t_h10, q_clip, dev_store.eos_idx[idx_g]).float()
                 targets = scatter_batch_targets(dev_store.target_idx[idx_g], dev_store.target_val[idx_g], dev_store.vocab_size)
                 loss = F.binary_cross_entropy_with_logits(logits, targets, reduction="sum") / logits.size(0)
@@ -194,14 +225,28 @@ def evaluate_dev(
     return total_loss / max(1, total_n), (total_tenths / max(1, total_n)) * 10.0
 
 
-def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336, device: torch.device, force: bool = False):
+def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336, device: torch.device, force: bool = False, pilot: bool = False):
     cfg = L336_EXPERIMENTS[variant]
-    run_dir = L336_RUNS_DIR / variant
+    caches = {}
+    runs = L336_RUNS_DIR
+    if pilot:
+        from p1_data import P1_ROOT
+        caches = dict(base_dir=P1_ROOT, visual_dir=P1_ROOT)
+        runs = P1_ROOT / "runs"
+    run_dir = runs / variant
     run_dir.mkdir(parents=True, exist_ok=True)
     best_path = run_dir / "best.pt"
     latest_path = run_dir / "latest.pt"
     hist_path = run_dir / "history.json"
 
+    if pilot:
+        info = {"manifest": json.loads((P1_ROOT / "manifest.json").read_text(encoding="utf-8")),
+                "config": cfg, "seed": SEED, "variant": variant}
+        info_path = run_dir / "run_meta.json"
+        if not force and (best_path.exists() or latest_path.exists()):
+            if not info_path.exists() or json.loads(info_path.read_text(encoding="utf-8")) != info:
+                raise ValueError("Data or config mismatch. Use a separate P1 cache or --force.")
+        info_path.write_text(json.dumps(info, indent=2), encoding="utf-8")
     if best_path.exists() and hist_path.exists() and not force:
         hist = json.loads(hist_path.read_text(encoding="utf-8"))
         if len(hist) >= cfg["epochs"]:
@@ -211,8 +256,8 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
 
     print(f"\n{'='*78}\n[Train {variant}] {cfg['name']}\n{'='*78}", flush=True)
     set_seed(SEED)
-    train_store = L336SplitStore("train", cfg, device)
-    dev_store = L336SplitStore("dev", cfg, device)
+    train_store = L336SplitStore("train", cfg, device, **caches)
+    dev_store = L336SplitStore("dev", cfg, device, **caches)
     print(f"  Train QA (covered): {len(train_store):,} | Dev QA: {len(dev_store):,}", flush=True)
 
     model = VQATrainingModelL336(cfg, clip_l336).to(device)
@@ -221,6 +266,7 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
             model.head.out_linear, train_store.target_idx_np, train_store.target_val_np, cfg["vocab_size"]
         )
 
+    init_sha = head_sha256(model)
     bs = cfg["batch_size"]
     if train_store.use_spatial:
         steps_per_epoch = sum((len(q_pos) + bs - 1) // bs for *_, q_pos in train_store.chunks)
@@ -250,6 +296,8 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
 
     for epoch in range(start_epoch, cfg["epochs"] + 1):
         t_ep0 = time.perf_counter()
+        if pilot:
+            set_seed(SEED + epoch)
         model.train()
         rng = np.random.default_rng(SEED + epoch * 1009)
         ep_loss_sum = 0.0
@@ -266,7 +314,7 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
                 for start in range(0, len(q_pos_gpu), bs):
                     idx_g = q_pos_gpu[start : start + bs]
                     v_in = vis_chunk[train_store.img_slots[idx_g] - c_start]
-                    t_h10, q_clip = text_prefix(train_store.tokens_32[idx_g], train_store.eos_idx[idx_g])
+                    t_h10, q_clip = batch_text(text_prefix, train_store, idx_g)
                     targets = scatter_batch_targets(train_store.target_idx[idx_g], train_store.target_val[idx_g], cfg["vocab_size"])
 
                     optimizer.zero_grad(set_to_none=True)
@@ -292,7 +340,7 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
             for start in range(0, len(perm), bs):
                 idx_g = perm[start : start + bs]
                 v_in = train_store.vis_cls_all[train_store.img_slots[idx_g]]
-                t_h10, q_clip = text_prefix(train_store.tokens_32[idx_g], train_store.eos_idx[idx_g])
+                t_h10, q_clip = batch_text(text_prefix, train_store, idx_g)
                 targets = scatter_batch_targets(train_store.target_idx[idx_g], train_store.target_val[idx_g], cfg["vocab_size"])
 
                 optimizer.zero_grad(set_to_none=True)
@@ -311,7 +359,7 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
         dev_loss, dev_acc = evaluate_dev(model, text_prefix, dev_store, batch_size=256)
         ep_sec = time.perf_counter() - t_ep0
         peak_gib = torch.cuda.max_memory_allocated(device) / (1024 ** 3)
-        g_temp = float(model.cross_attn.log_ground_temp.exp().clamp(10.0, 60.0).item()) if model.cross_attn is not None else 0.0
+        g_temp = float(model.cross_attn.log_ground_temp.exp().clamp(10.0, 60.0).item()) if model.cross_attn is not None and cfg.get("use_grounding", True) else 0.0
 
         rec = {
             "epoch": epoch,
@@ -321,14 +369,15 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
             "epoch_sec": ep_sec,
             "peak_vram_gib": peak_gib,
             "ground_temp": g_temp,
+            "initial_model_sha256": init_sha,
+            "trainable_params": n_trainable,
         }
         history.append(rec)
-        hist_path.write_text(json.dumps(history, indent=2), encoding="utf-8")
 
         is_best = dev_acc > best_dev_acc
         if is_best:
             best_dev_acc = dev_acc
-            torch.save(
+            atomic_save(
                 {
                     "variant": variant,
                     "cfg": cfg,
@@ -341,7 +390,7 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
                 best_path,
             )
 
-        torch.save(
+        atomic_save(
             {
                 "epoch": epoch,
                 "best_dev_acc": best_dev_acc,
@@ -352,6 +401,9 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
             },
             latest_path,
         )
+        tmp = hist_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(history, indent=2), encoding="utf-8")
+        tmp.replace(hist_path)
         star = " ★ BEST" if is_best else ""
         t_str = f" | temp={g_temp:.1f}" if g_temp > 0 else ""
         print(
@@ -368,18 +420,27 @@ def train_one_variant(variant: str, clip_l336, text_prefix: TextPrefixFrozenL336
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", default=L336_VARIANT_ORDER)
+    parser.add_argument("--variants", nargs="+", choices=list(L336_EXPERIMENTS))
+    parser.add_argument("--pilot", action="store_true", help="Use isolated P1 cache, weights and logs.")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    assert device.type == "cuda"
+    if device.type != "cuda" or not torch.cuda.is_bf16_supported():
+        parser.error("Training requires CUDA with BF16 support.")
+    torch.set_num_threads(4)
 
     clip_l336 = load_clip_l336_offline()  # Keep base weights on CPU; only move TextPrefix to GPU in bf16!
     text_prefix = TextPrefixFrozenL336(clip_l336).to(device, dtype=torch.bfloat16).eval()
 
-    for v in args.variants:
-        train_one_variant(v, clip_l336, text_prefix, device, force=args.force)
+    if args.pilot:
+        # The trainer uses the frozen visual cache, never the local vision tower.
+        del clip_l336.visual
+        text_prefix = PilotTextCache(text_prefix, device)
+        torch.cuda.empty_cache()
+
+    for v in args.variants or (ABLATION_ORDER if args.pilot else L336_VARIANT_ORDER):
+        train_one_variant(v, clip_l336, text_prefix, device, force=args.force, pilot=args.pilot)
 
 
 if __name__ == "__main__":

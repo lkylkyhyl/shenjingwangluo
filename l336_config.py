@@ -1,14 +1,9 @@
 """Configuration for the CLIP ViT-L/14@336 Full VQA v2 upgrade (D-L336 & E-L336)."""
 
-from pathlib import Path
-
-PROJECT_DIR = Path(__file__).resolve().parent
-FULL_DATA_DIR = Path("D:/vqa_full_data")
-FULL_DOWNLOADS_DIR = FULL_DATA_DIR / "downloads"
-BASE_CACHE_DIR = FULL_DATA_DIR / "cache"          # Reuse exact train/dev/val2014 split, vocabs & compact targets
+from full_config import EXPERIMENT_DIR, FULL_DATA_DIR, FULL_DOWNLOADS_DIR, FULL_CACHE_DIR as BASE_CACHE_DIR
 L336_CACHE_DIR = FULL_DATA_DIR / "cache_l336"     # New 336x336 MaskCLIP 12x12 + CLS cache (~27.5 GB)
-L336_RUNS_DIR = PROJECT_DIR / "full_runs_l336"
-L336_RESULTS_DIR = PROJECT_DIR / "full_results_l336"
+L336_RUNS_DIR = EXPERIMENT_DIR / "full_runs_l336"
+L336_RESULTS_DIR = EXPERIMENT_DIR / "full_results_l336"
 
 CLIP_L336_NAME = "ViT-L-14-336-quickgelu"
 CLIP_L336_PRETRAINED = "openai"
@@ -17,7 +12,7 @@ CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
 
 IMAGE_SIZE_L336 = 336
 GRID_RAW = 24             # Native 24x24 = 576 patches (14x14 px each)
-GRID_POOLED = 12          # 2x2 avg-pooled -> 12x12 = 144 Register-Free MaskCLIP patches
+GRID_POOLED = 12          # 2x2 avg-pooled -> 12x12 = 144 MaskCLIP patches
 NUM_VISUAL_TOKENS = 1 + GRID_POOLED * GRID_POOLED  # 145 = [CLS] + 144 MaskCLIP spatial tokens
 EMBED_DIM_L336 = 768
 MAX_TEXT_LEN = 32
@@ -60,10 +55,17 @@ L336_EXPERIMENTS = {
         "scheduler": "warmup_cosine",
         "prior_bias_init": True,
         "unfreeze_text_blocks": 2,
-        "global_drop": 0.25,   # Modality dropout on v_global forces spatial MaskCLIP streams to solve color/objects!
+        "global_drop": 0.25,   # Jointly mask the global image and global image-text product.
         "use_vision": True,
         "use_spatial": True,
     },
 }
 
 L336_VARIANT_ORDER = ["D_L336", "E_L336"]
+
+# Keep the original two-model evaluation and published weights independent.
+ABLATION_ORDER = ["E_L336", "E_L336_no_drop", "E_L336_no_ground"]
+L336_EXPERIMENTS["E_L336_no_drop"] = dict(
+    L336_EXPERIMENTS["E_L336"], name="E-L336 without global dropout", short="No global dropout", global_drop=0.0)
+L336_EXPERIMENTS["E_L336_no_ground"] = dict(
+    L336_EXPERIMENTS["E_L336"], name="E-L336 without the grounding stream", short="No grounding", use_grounding=False)

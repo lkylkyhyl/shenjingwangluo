@@ -1,6 +1,7 @@
 """Resumable multi-connection downloader for official VQA v2 metadata and MS COCO 2014 image zips."""
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import argparse
 import json
 import os
 from pathlib import Path
@@ -18,11 +19,11 @@ VQA_BASE = "https://cvmlp.s3.amazonaws.com/vqa/mscoco/vqa/"
 COCO_ZIPS = [
     ("val2014.zip", [
         "https://s3.amazonaws.com/images.cocodataset.org/zips/val2014.zip",
-        "http://images.cocodataset.org/zips/val2014.zip",
+        "https://s3.us-east-1.amazonaws.com/images.cocodataset.org/zips/val2014.zip",
     ]),
     ("train2014.zip", [
         "https://s3.amazonaws.com/images.cocodataset.org/zips/train2014.zip",
-        "http://images.cocodataset.org/zips/train2014.zip",
+        "https://s3.us-east-1.amazonaws.com/images.cocodataset.org/zips/train2014.zip",
     ]),
 ]
 
@@ -205,14 +206,22 @@ def download_large_resumable(name: str, urls: list[str], target: Path, num_worke
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--metadata-only", action="store_true")
+    parser.add_argument("--val-only", action="store_true", help="Skip the full training image archive")
+    args = parser.parse_args()
     FULL_DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
     print("=== Step 1/2: Downloading VQA v2 Metadata & Annotations (~45 MB) ===", flush=True)
     for fname in VQA_FILES:
         download_small_file(fname, VQA_BASE + fname, FULL_DOWNLOADS_DIR / fname)
 
+    if args.metadata_only:
+        return
     print("\n=== Step 2/2: Downloading MS COCO 2014 Image Archives (~20.1 GB) ===", flush=True)
     for fname, urls in COCO_ZIPS:
+        if args.val_only and fname != "val2014.zip":
+            continue
         download_large_resumable(fname, urls, FULL_DOWNLOADS_DIR / fname, num_workers=8, part_mb=16)
 
     print("\n[All Downloads Complete]", flush=True)

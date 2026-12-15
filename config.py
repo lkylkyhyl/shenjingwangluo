@@ -1,10 +1,9 @@
 """Shared paths, constants, and experiment configurations."""
 
-from pathlib import Path
+from full_config import FULL_DATA_DIR, PROJECT_DIR
 
-PROJECT_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path("E:/神经网络与深度学习/大作业15/data/processed")
-IMAGE_DIR = Path("E:/神经网络与深度学习/大作业15/data/images")
+DATA_DIR = FULL_DATA_DIR / "processed"
+IMAGE_DIR = FULL_DATA_DIR / "images"
 CACHE_DIR = PROJECT_DIR / "cache"
 RUNS_DIR = PROJECT_DIR / "runs"
 RESULTS_DIR = PROJECT_DIR / "results"

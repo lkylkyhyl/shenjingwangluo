@@ -1,0 +1,90 @@
+[
+  {
+    "epoch": 1,
+    "train_loss": 6.648539408311142,
+    "dev_loss": 5.040691286728151,
+    "dev_vqa_accuracy": 43.02022178734507,
+    "epoch_sec": 46.40283559999989,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 35.89474868774414,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 2,
+    "train_loss": 4.721144825601519,
+    "dev_loss": 4.362245513035127,
+    "dev_vqa_accuracy": 52.30640201285994,
+    "epoch_sec": 44.94536650000009,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 40.508644104003906,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 3,
+    "train_loss": 3.9091248811901376,
+    "dev_loss": 4.1316759777851155,
+    "dev_vqa_accuracy": 54.98415804678036,
+    "epoch_sec": 44.73928530000012,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 43.478271484375,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 4,
+    "train_loss": 3.26768152359471,
+    "dev_loss": 4.097075248340027,
+    "dev_vqa_accuracy": 55.6159724163638,
+    "epoch_sec": 44.24160040000061,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 45.1048698425293,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 5,
+    "train_loss": 2.7529258565559,
+    "dev_loss": 4.152462699497505,
+    "dev_vqa_accuracy": 56.40574037834312,
+    "epoch_sec": 43.23286240000016,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 45.87194061279297,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 6,
+    "train_loss": 2.3634413535000656,
+    "dev_loss": 4.339992837485524,
+    "dev_vqa_accuracy": 57.058987978753144,
+    "epoch_sec": 42.23662200000035,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 46.20647048950195,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 7,
+    "train_loss": 2.129730471048326,
+    "dev_loss": 4.4120206233895445,
+    "dev_vqa_accuracy": 57.1689497716895,
+    "epoch_sec": 43.393874100000176,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 46.341190338134766,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  },
+  {
+    "epoch": 8,
+    "train_loss": 2.018060398404646,
+    "dev_loss": 4.47627221499315,
+    "dev_vqa_accuracy": 57.18525766470972,
+    "epoch_sec": 46.180942299999515,
+    "peak_vram_gib": 4.7758612632751465,
+    "ground_temp": 46.374977111816406,
+    "initial_model_sha256": "bc23a009fdf7299bb68bc410cd794d62f41ea6d0922895658015c8bcbcb6fee3",
+    "trainable_params": 38747322
+  }
+]

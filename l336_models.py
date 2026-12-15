@@ -1,15 +1,15 @@
 """
-CLIP ViT-L/14@336 VQA Models with Register-Free MaskCLIP 12x12 Spatial Cross-Attention:
+CLIP ViT-L/14@336 VQA Models with MaskCLIP 12x12 Spatial Cross-Attention:
   - D_L336: Frozen ViT-L/14@336 Global [CLS] (768-d) + Tuned Text Tower + Norm-FiLM Residual MLP
-  - E_L336: Frozen ViT-L/14@336 [CLS] + Register-Free 12x12 MaskCLIP Spatial Patches (144 x 768)
-            + Parameter-Free Open-Vocabulary Semantic Grounding Stream (v_ground via frozen q_clip)
+  - E_L336: Frozen ViT-L/14@336 [CLS] + 12x12 MaskCLIP Spatial Patches (144 x 768)
+            + Semantic grounding using a frozen CLIP anchor and a learned temperature
             + 2-Layer Pre-LN Question-to-Image Cross-Attention (dim=768, 12 heads)
-            + Global-Stream Modality Dropout (anti-dominant-color-shortcut regularization)
+            + Global-Stream Modality Dropout
   - OnlineDeploymentModelL336: Full end-to-end raw 336x336 image + raw tokens -> logits + 12x12 attention map
 """
 
 import copy
-import os
+from download_backbones import MODEL_DIR
 import time
 
 import open_clip
@@ -30,8 +30,9 @@ from models import ImprovedGlobalHead, init_prior_bias
 
 
 def load_clip_l336_offline():
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    model, _, _ = open_clip.create_model_and_transforms(CLIP_L336_NAME, pretrained=CLIP_L336_PRETRAINED)
+    local = MODEL_DIR / "l336.safetensors"
+    model, _, _ = open_clip.create_model_and_transforms(
+        CLIP_L336_NAME, pretrained=str(local) if local.is_file() else CLIP_L336_PRETRAINED)
     model.eval()
     for p in model.parameters():
         p.requires_grad = False
@@ -46,8 +47,8 @@ def extract_l336_visual_tokens(clip_model, pixels_336: torch.Tensor) -> torch.Te
     """
     Extract exact [B, 145, 768] visual tokens from CLIP ViT-L/14@336:
       - Token 0:      Standard Layer-24 global [CLS] projected into 768-d CLIP space
-      - Tokens 1..144: 12x12 (2x2 avg-pooled from 24x24) Register-Free MaskCLIP value-projected patches
-                       (bypasses final self-attention register collapse while retaining all 23 layers of context)
+      - Tokens 1..144: 12x12 (2x2 avg-pooled from 24x24) MaskCLIP value-projected patches
+                       (uses the first 23 blocks for context and bypasses the final attention mixing)
     """
     vis = clip_model.visual
     B = pixels_336.shape[0]
@@ -66,7 +67,7 @@ def extract_l336_visual_tokens(clip_model, pixels_336: torch.Tensor) -> torch.Te
     h24 = last_blk(h23)                                          # [B, 577, 1024]
     v_cls = (vis.ln_post(h24[:, :1]) @ vis.proj).float()         # [B, 1, 768]
 
-    # MaskCLIP Value-Projection of last block (register-free, sharp local semantics)
+    # MaskCLIP Value-Projection of last block
     y = last_blk.ln_1(h23[:, 1:])                                # [B, 576, 1024]
     D = y.shape[-1]
     v_proj = F.linear(y, last_blk.attn.in_proj_weight[2 * D :], last_blk.attn.in_proj_bias[2 * D :])
@@ -97,7 +98,7 @@ class TextPrefixFrozenL336(nn.Module):
         )
         self.blocks = copy.deepcopy(clip_model.transformer.resblocks[:TEXT_SPLIT_LAYER])
         self.register_buffer("attn_mask", clip_model.attn_mask[:MAX_TEXT_LEN, :MAX_TEXT_LEN].clone())
-        # Also keep a frozen copy of suffix for parameter-free open-vocabulary q_clip anchor!
+        # Keep the original suffix to compute a fixed CLIP text anchor.
         self.frozen_suffix_blocks = copy.deepcopy(clip_model.transformer.resblocks[TEXT_SPLIT_LAYER:])
         self.frozen_ln_final = copy.deepcopy(clip_model.ln_final)
         self.frozen_text_proj = nn.Parameter(clip_model.text_projection.detach().clone(), requires_grad=False)
@@ -114,7 +115,7 @@ class TextPrefixFrozenL336(nn.Module):
             x = blk(x, attn_mask=mask)
         t_h10 = x
 
-        # Compute frozen CLIP open-vocabulary global text anchor q_clip [B, 768]
+        # Compute the frozen CLIP text anchor q_clip [B, 768]
         xf = t_h10
         for blk in self.frozen_suffix_blocks:
             xf = blk(xf, attn_mask=mask)
@@ -191,12 +192,11 @@ class CrossAttentionBlockL336(nn.Module):
 
 class MaskCLIPSpatialCrossAttnL336(nn.Module):
     """
-    Dual-Path Spatial Attention over 144 Register-Free MaskCLIP 12x12 Patches (strictly excluding [CLS]):
-      1. Open-Vocabulary Semantic Grounding Path (v_ground):
-         Frozen q_clip queries 144 normalized MaskCLIP patches via learnable temperature softmax ->
-         immune to VQA dominant-color shortcut collapse and generalizes to unseen nouns (e.g., leaf, branch)!
+    Dual-Path Spatial Attention over 144 MaskCLIP 12x12 Patches (strictly excluding [CLS]):
+      1. Semantic grounding path (v_ground):
+         A frozen CLIP text embedding queries the 144 patch vectors with a learned scale.
       2. Learned 2-Layer Pre-LN Question-to-Image Cross-Attention (dim=768, 12 heads):
-         Captures complex VQA reasoning (counting, actions, spatial relations, reading) -> (v_att, f_cross).
+         Produces a text-conditioned visual vector and a masked text summary.
     """
 
     def __init__(self, dim: int = 768, num_heads: int = 12, num_layers: int = 2, num_patches: int = 144, dropout: float = 0.15):
@@ -206,7 +206,7 @@ class MaskCLIPSpatialCrossAttnL336(nn.Module):
         self.t_norm = nn.LayerNorm(dim)
         self.feat_drop = nn.Dropout(0.10)
 
-        # Learnable log-temperature for frozen CLIP open-vocabulary spatial grounding (init ~32.0)
+        # Learnable log-temperature for frozen CLIP spatial grounding (init ~32.0)
         self.log_ground_temp = nn.Parameter(torch.tensor(3.4657))  # exp(3.4657) ~= 32.0
 
         self.layers = nn.ModuleList([
@@ -237,11 +237,16 @@ class MaskCLIPSpatialCrossAttnL336(nn.Module):
         # v_patches: [B, 144, 768] (MaskCLIP spatial tokens ONLY, no [CLS])
         v_normed_raw = F.normalize(v_patches.float(), dim=-1)    # [B, 144, 768]
 
-        # Path 1: Open-vocabulary CLIP cosine grounding (frozen q_clip <-> frozen MaskCLIP patches)
-        temp = self.log_ground_temp.exp().clamp(10.0, 60.0)
-        sim = torch.bmm(v_normed_raw, q_clip.float().unsqueeze(-1)).squeeze(-1)  # [B, 144]
-        w_ground = torch.softmax(sim * temp, dim=-1)                             # [B, 144]
-        v_ground = F.normalize(torch.bmm(w_ground.unsqueeze(1), v_patches.float()).squeeze(1), dim=-1)
+        # Path 1: CLIP cosine grounding (frozen q_clip <-> frozen MaskCLIP patches)
+        if q_clip is None:
+            if return_attn_map:
+                raise ValueError("No grounding map exists in this ablation")
+            v_ground = None
+        else:
+            temp = self.log_ground_temp.exp().clamp(10.0, 60.0)
+            sim = torch.bmm(v_normed_raw, q_clip.float().unsqueeze(-1)).squeeze(-1)
+            w_ground = torch.softmax(sim * temp, dim=-1)
+            v_ground = F.normalize(torch.bmm(w_ground.unsqueeze(1), v_patches.float()).squeeze(1), dim=-1)
 
         # Path 2: Learned 2-layer Cross-Attention over all 144 spatial patches (AMP TensorCore native!)
         amp_dtype = torch.get_autocast_dtype("cuda") if torch.is_autocast_enabled("cuda") else v_patches.dtype
@@ -269,7 +274,7 @@ class MaskCLIPSpatialCrossAttnL336(nn.Module):
         v_att = F.normalize(v_att_out.squeeze(1).float(), dim=-1)
 
         if return_attn_map:
-            # Blend learned spatial attention & open-vocab MaskCLIP grounding map for visualization [B, 12, 12]
+            # Blend learned spatial attention & MaskCLIP grounding map for visualization [B, 12, 12]
             w_learned = q2v_w.squeeze(1).float()
             w_vis = 0.5 * w_ground + 0.5 * w_learned
             return v_att, f_cross, v_ground, {
@@ -282,9 +287,8 @@ class MaskCLIPSpatialCrossAttnL336(nn.Module):
 
 class GlobalLocalFusionHeadL336(nn.Module):
     """
-    Fuses Global [CLS] + Learned Spatial Cross-Attention + Open-Vocab MaskCLIP Grounded Stream.
-    Includes training-time Global-Stream Modality Dropout (p=0.25) so spatial streams cannot be
-    suppressed by dominant global color shortcuts!
+    Fuses Global [CLS] + Learned Spatial Cross-Attention + MaskCLIP Grounded Stream.
+    During training, the global image and its product with text share one dropout mask.
     """
 
     def __init__(
@@ -331,12 +335,16 @@ class GlobalLocalFusionHeadL336(nn.Module):
         v_ground: torch.Tensor,
     ) -> torch.Tensor:
         g_prod = F.normalize(v_global * q_global, dim=-1)
-        gr_prod = F.normalize(v_ground * q_global, dim=-1)
-        streams = [v_global, q_global, g_prod, v_att, f_cross, v_ground, gr_prod]
+        streams = [v_global, q_global, g_prod, v_att, f_cross]
+        if v_ground is not None:
+            streams.extend([v_ground, F.normalize(v_ground * q_global, dim=-1)])
         normed = [ln(s) for ln, s in zip(self.stream_norms, streams)]
+        if v_ground is None:
+            # Zero *after* affine normalization. Keep the input width and shared initialization fixed.
+            normed.extend([torch.zeros_like(v_global), torch.zeros_like(v_global)])
 
         # Training-time Global-Stream Modality Dropout (drops streams 0 & 2 per sample with prob global_drop)
-        if self.training and self.global_drop > 0.0:
+        if self.training:
             keep = (torch.rand((v_global.size(0), 1), device=v_global.device) >= self.global_drop).float()
             scale = 1.0 / (1.0 - self.global_drop)
             normed[0] = normed[0] * keep * scale
@@ -385,6 +393,9 @@ class VQATrainingModelL336(nn.Module):
                 dropout=0.35,
                 global_drop=variant_cfg.get("global_drop", 0.25),
             )
+            if not variant_cfg.get("use_grounding", True):
+                self.cross_attn.log_ground_temp.requires_grad_(False)
+                self.head.stream_norms[5:].requires_grad_(False)
         else:
             raise ValueError(f"Unknown arch: {self.arch}")
 
@@ -402,6 +413,8 @@ class VQATrainingModelL336(nn.Module):
             return self.head(q_global, v_global)
 
         v_patches = v_tokens_145[:, 1:]                          # [B, 144, 768]
+        if not self.cfg.get("use_grounding", True):
+            q_clip = None
         q_global, t_tokens = self.text_suffix(t_h10, eos_idx, return_tokens=True)
         if return_attn_map:
             v_att, f_cross, v_ground, maps = self.cross_attn(
@@ -418,7 +431,7 @@ class VQATrainingModelL336(nn.Module):
 class OnlineDeploymentModelL336(nn.Module):
     """
     Full end-to-end deployment model (raw 336x336 image + raw length-32 token IDs -> logits + optional 12x12 heatmap).
-    Exact mathematical parity with cached-feature training!
+    Uses the same feature extraction and precision policy as the cached model.
     """
 
     def __init__(self, base_clip_l336, trained_model: VQATrainingModelL336):

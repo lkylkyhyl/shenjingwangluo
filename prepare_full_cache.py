@@ -28,23 +28,19 @@ from full_config import (
     FULL_DOWNLOADS_DIR,
     MAX_TEXT_LEN,
     SEED,
-    SMALL_TEST_PARQUET,
+    SMALL_TEST_IDS,
+    ASSETS_DIR,
     SPLIT_LAYER,
 )
 from models import TextSuffix, VisionSuffix, load_clip_offline, load_tokenizer
+from vqa_io import read_zip_single_json
 from vqa_scoring import (
     SCORE_TENTHS,
     build_vocabulary_from_train,
     normalize_vqa_answer,
     training_answer_counts,
+    evaluation_answer_counts,
 )
-
-
-def read_zip_single_json(zip_path: Path):
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        member = next(n for n in zf.namelist() if n.endswith(".json") and not n.startswith("__MACOSX"))
-        with zf.open(member) as f:
-            return json.load(f)
 
 
 def load_vqa_split_records(q_zip: Path, a_zip: Path) -> list[dict]:
@@ -73,12 +69,14 @@ def load_vqa_split_records(q_zip: Path, a_zip: Path) -> list[dict]:
     return records
 
 
-def build_compact_targets(records: list[dict], vocab: list[str], out_prefix: Path) -> dict:
+def build_compact_targets(records: list[dict], vocab: list[str], out_prefix: Path, *, training: bool) -> dict:
     """
     Store sparse soft targets as compact [N, 10] int16 indices + [N, 10] uint8 tenths (0..10).
     Uses only ~12 MB for 422k questions instead of 1.27 GB dense!
     """
     ans2idx = {a: i for i, a in enumerate(vocab)}
+    if any(normalize_vqa_answer(a) != a for a in vocab):
+        raise ValueError("Compact scores require a canonical vocabulary")
     n = len(records)
     idx_arr = np.full((n, 10), -1, dtype=np.int16)
     val_arr = np.zeros((n, 10), dtype=np.uint8)
@@ -87,7 +85,7 @@ def build_compact_targets(records: list[dict], vocab: list[str], out_prefix: Pat
     covered = 0
 
     for i, rec in enumerate(records):
-        counts = training_answer_counts(rec["answers"])
+        counts = (training_answer_counts if training else evaluation_answer_counts)(rec["answers"])
         if counts:
             oracle_any[i] = SCORE_TENTHS[min(max(counts.values()), 10)]
         col = 0
@@ -367,8 +365,10 @@ def main():
     df_test_meta.to_parquet(FULL_CACHE_DIR / "test_records.parquet", index=False)
 
     # Check exact overlap with previous small-sample test set (4,504 QA)
-    small_test_qids = set(pd.read_parquet(SMALL_TEST_PARQUET, columns=["question_id"])["question_id"].astype(int).tolist())
+    small_test_qids = set(json.loads(SMALL_TEST_IDS.read_text(encoding="utf-8")))
     small_slice_mask = np.array([r["question_id"] in small_test_qids for r in test_records], dtype=bool)
+    if len(small_test_qids) != 4504 or int(small_slice_mask.sum()) != 4504:
+        raise ValueError("The published comparison requires 4,504 unique val2014 questions")
     np.save(FULL_CACHE_DIR / "small_test_slice_mask.npy", small_slice_mask)
     print(f"[Slice] Matched {int(small_slice_mask.sum()):,}/{len(small_test_qids):,} small-sample test questions inside official val2014.", flush=True)
 
@@ -392,6 +392,8 @@ def main():
     vocab_stats = {}
     for vocab_size in (1000, 3000):
         vocab = build_vocabulary_from_train(train_answers_list, vocab_size)
+        if vocab != json.loads((ASSETS_DIR / f"vocab_{vocab_size}.json").read_text(encoding="utf-8")):
+            raise ValueError("Class indices differ from the released models. Check split and normalization.")
         with (FULL_CACHE_DIR / f"vocab_{vocab_size}.json").open("w", encoding="utf-8") as f:
             json.dump(vocab, f, indent=2, ensure_ascii=False)
         v_info = {"vocab_size": vocab_size}
@@ -400,6 +402,7 @@ def main():
                 split_records_map[sname],
                 vocab,
                 FULL_CACHE_DIR / f"targets_{vocab_size}_{sname}",
+                training=sname == "train",
             )
         vocab_stats[str(vocab_size)] = v_info
         print(
@@ -442,6 +445,7 @@ def main():
         txt_trunc[sname] = t_tr
 
     meta = {
+        "evaluation": "reference_unanimous_v1",
         "preflight": preflight_report,
         "chunk_images": CHUNK_IMAGES,
         "splits": {

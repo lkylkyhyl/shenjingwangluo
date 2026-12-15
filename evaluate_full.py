@@ -52,6 +52,17 @@ COLORS = {
 }
 
 
+def export_predictions(directory, variant, frame, preds, scores, vocab):
+    """Preserve the raw answer strings and question IDs for reference re-scoring."""
+    ids = frame["question_id"]
+    if len(ids) != len(preds) or not ids.is_unique or not ids.is_monotonic_increasing:
+        raise ValueError("Unaligned question IDs")
+    rows = [{"question_id": int(q), "answer": vocab[int(i)]} for q, i in zip(ids, preds)]
+    (directory / f"predictions_{variant}.json").write_text(
+        json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    np.save(directory / f"scores_tenths_{variant}.npy", scores)
+
+
 def write_csv(path: Path, rows: list[dict]):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as f:
@@ -453,6 +464,7 @@ def main():
         m["online_parity_max_diff"] = parity_diff
 
         metrics_map[v] = m
+        export_predictions(FULL_RESULTS_DIR, v, df_test, preds, scores_tenths, vocab)
         scores_map[v] = scores_tenths
         preds_map[v] = preds
         confs_map[v] = confs
@@ -552,12 +564,12 @@ def main():
     v1000 = cache_meta["vocabularies"]["1000"]["test"]
     v3000 = cache_meta["vocabularies"]["3000"]["test"]
     lines = [
-        "# 第 15 题：全量 VQA v2（44 万训练 / 21 万官方验证）改进实验总报告",
+        "# 第 15 题 · ViT-B/32 系列实验（422,295 道训练候选题）",
         "",
         f"- **硬件与框架**：`{cache_meta['preflight']['gpu']}`，PyTorch `{cache_meta['preflight']['torch']}` (CUDA `{cache_meta['preflight']['cuda']}`)，FP16 混合精度。",
-        f"- **官方全量划分（按图严格互斥）**：`train2014` 切分为 **78,783 图训练**（{cache_meta['splits']['train']['questions']:,} 题）+ **4,000 图验证**（{cache_meta['splits']['dev']['questions']:,} 题）；**完整官方 `val2014`（40,504 图 / 214,354 题，含 {len(official_pairs):,} 对官方互补同问换图对）**作为零泄露留出测试集。",
+        f"- **官方全量划分（按图严格互斥）**：`train2014` 切分为 **78,783 图训练**（{cache_meta['splits']['train']['questions']:,} 题）+ **4,000 图验证**（{cache_meta['splits']['dev']['questions']:,} 题）；**完整官方 `val2014`（40,504 图 / 214,354 题，含 {len(official_pairs):,} 对官方互补同问换图对）**作为公开留出评估集。",
         f"- **词表理论上限（完整 val2014）**：Top-1000 上限 **{v1000['fixed_vocab_oracle_pct']:.2f}%**（代价 {v1000['vocab_cost_pp']:.2f} pp）；Top-3000 上限 **{v3000['fixed_vocab_oracle_pct']:.2f}%**（代价 {v3000['vocab_cost_pp']:.2f} pp）；全人工上限 {v1000['all_human_oracle_pct']:.2f}%。",
-        "- **计分口径**：严格采用官方 VQA v2 规范化 + 十人留一法（0 / 0.3 / 0.6 / 0.9 / 1.0）。A/B/C 分类头初始权重 SHA-256 严格一致。",
+        f"- **计分口径** 采用 {cache_meta.get('evaluation', 'legacy_all_normalized')} 与十人留一法（0 / 0.3 / 0.6 / 0.9 / 1.0）。A/B/C 分类头初始权重 SHA-256 严格一致。",
         "",
         "## 一、完整官方 val2014 主结果表（214,354 题）",
         "",
@@ -572,15 +584,15 @@ def main():
             f"{r['pairs_both_correct']:,}/{r['pairs_total']:,} ({r['pairs_pct']:.1f}%) |"
         )
 
-    lines.extend(["", "## 二、逐级消融净增益（40,504 图聚类 4,000 次成对 Bootstrap 95% CI）", ""])
+    lines.extend(["", "## 二、模型间得分差异（40,504 图聚类 4,000 次成对 Bootstrap 95% CI）", ""])
     for key, label in (
         ("B_minus_A", "B − A（加入冻结 CLIP 图像特征）"),
         ("C_minus_B", "C − B（解冻 CLIP 文本末 1 层）"),
         ("D_minus_C", "D − C（融合归一化 + FiLM 残差 + 先验偏置 + Sum-BCE + Cosine + 文本末 2 层）"),
         ("E_minus_D", "E − D（7×7 空间 Patch 跨模态注意力 + 视觉/文本双塔末 2 层微调）"),
         ("E_minus_C", "E − C（同 1,000 词表相对原仓库最佳 C 组总提升）"),
-        ("E3000_minus_E", "E-3000 − E（词表扩展消融：Top-1000 → Top-3000）"),
-        ("E3000_minus_C", "E-3000 − C（最终模型相对原仓库最佳 C 组总提升）"),
+        ("E3000_minus_E", "E-3000 − E（词表扩至 3,000 类，训练题增加 10,968 道）"),
+        ("E3000_minus_C", "E-3000 − C（ViT-B/32 系列相对 C 的组合改进）"),
     ):
         c = comparisons[key]
         lines.append(f"- **{label}**：**{c['difference_pp']:+.2f} pp**，95% CI `[{c['ci95_low_pp']:+.2f}, {c['ci95_high_pp']:+.2f}]`")

@@ -1,0 +1,39 @@
+{
+  "scoring": "reference_unanimous_v1",
+  "models": {
+    "E_L336": {
+      "epoch": 7,
+      "dev_vqa_accuracy": 67.88649706457926,
+      "trainable_params": 38747322
+    },
+    "D_L336": {
+      "epoch": 6,
+      "dev_vqa_accuracy": 62.00493896188612,
+      "trainable_params": 27299768
+    }
+  },
+  "pilot": true,
+  "dev_questions": 21462,
+  "selected_E_weight": 0.7,
+  "dev_runtime": {
+    "seconds": 15.443377099999452,
+    "peak_allocated_GiB": 1.674234390258789,
+    "batch_size": 128,
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "cached_forward_median_ms_per_batch": {
+      "prefix": 32.43003273010254,
+      "E_L336": 25.87126350402832,
+      "D_L336": 6.895616054534912
+    }
+  },
+  "dev_by_E_weight": {
+    "1.0": 67.84829000093188,
+    "0.95": 67.97176404808499,
+    "0.9": 68.0113689311341,
+    "0.85": 68.10828440965427,
+    "0.8": 68.151616811108,
+    "0.7": 68.20473394837387,
+    "0.6": 67.92004473022087,
+    "0.5": 67.52213214052745
+  }
+}
