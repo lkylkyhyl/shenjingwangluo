@@ -38,6 +38,9 @@ paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
 
+# Local packaged submission archive (duplicate weights & docs)
+大作业提交文件夹/
+
 # OS & editor junk
 .DS_Store
 Thumbs.db
